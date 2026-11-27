@@ -1,3 +1,4 @@
+ 
 name: Build pydantic-core Android Wheel
 
 on:
@@ -14,6 +15,7 @@ jobs:
       ANDROID_API_LEVEL: "24"
       CIBW_BUILD_VERBOSITY: "1"
       MATURIN_PEP517_ARGS: "--target aarch64-linux-android"
+      MATURIN_PEP517_USE_BASE_PYTHON: "1"
       PYO3_CROSS: "1"
       PYO3_CROSS_PYTHON_VERSION: "3.14"
 
