@@ -1,0 +1,65 @@
+/* LOKA Fusion — Design Tokens */
+
+:root {
+    color-scheme: dark;
+
+    /* Core colors */
+    --color-obsidian: #0B0B10;
+    --color-carbon: #17171F;
+    --color-gold: #C9A45C;
+    --color-violet: #A78BFA;
+    --color-ivory: #E8E1D5;
+    --color-muted: #9995A3;
+
+    /* Interface colors */
+    --color-background: var(--color-obsidian);
+    --color-surface: var(--color-carbon);
+    --color-text: var(--color-ivory);
+    --color-text-muted: var(--color-muted);
+    --color-accent: var(--color-gold);
+    --color-secondary: var(--color-violet);
+    --color-border: rgba(201, 164, 92, 0.18);
+
+    /* Typography */
+    --font-ui: Inter, "Noto Sans Arabic", Arial, sans-serif;
+    --font-code: "JetBrains Mono", Consolas, monospace;
+
+    /* Shape and spacing */
+    --radius-small: 8px;
+    --radius-medium: 14px;
+    --radius-large: 22px;
+
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 24px;
+    --space-6: 32px;
+
+    /* Motion */
+    --transition-fast: 160ms ease;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    min-width: 320px;
+    min-height: 100%;
+    background: var(--color-background);
+}
+
+body {
+    margin: 0;
+    min-width: 320px;
+    min-height: 100vh;
+    background: var(--color-background);
+    color: var(--color-text);
+    font-family: var(--font-ui);
+    -webkit-font-smoothing: antialiased;
+}
+
+button {
+    font: inherit;
+}

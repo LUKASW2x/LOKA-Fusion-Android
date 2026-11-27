@@ -1,0 +1,358 @@
+/* LOKA Fusion — Responsive Application Layout */
+
+.app-shell {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow: hidden;
+}
+
+.topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 64px;
+    padding: var(--space-3) var(--space-4);
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-border);
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    direction: ltr;
+}
+
+.brand-mark {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border: 1px solid var(--color-gold);
+    border-radius: var(--radius-small);
+    color: var(--color-gold);
+    font-weight: 800;
+    font-size: 21px;
+}
+
+.brand-name {
+    color: var(--color-text);
+    font-weight: 700;
+    letter-spacing: 0.3px;
+}
+
+.topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.topbar-actions button {
+    min-width: 38px;
+    min-height: 38px;
+    padding: var(--space-2);
+    color: var(--color-text);
+    background: transparent;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-small);
+    cursor: pointer;
+}
+
+.topbar-actions button:active {
+    color: var(--color-gold);
+    background: rgba(201, 164, 92, 0.1);
+}
+
+.main-content {
+    flex: 1;
+    width: 100%;
+    padding: var(--space-5) var(--space-4);
+    padding-bottom: 100px;
+}
+
+.screen {
+    display: none;
+    width: 100%;
+    max-width: 1100px;
+    margin-inline: auto;
+}
+
+.screen.active {
+    display: block;
+}
+
+.welcome-panel {
+    padding: var(--space-5);
+    background: linear-gradient(
+        135deg,
+        var(--color-carbon),
+        rgba(167, 139, 250, 0.07)
+    );
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-large);
+}
+
+.eyebrow {
+    margin: 0 0 var(--space-3);
+    color: var(--color-gold);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    direction: ltr;
+    text-align: right;
+}
+
+.welcome-panel h1 {
+    margin: 0 0 var(--space-3);
+    color: var(--color-text);
+    font-size: clamp(21px, 5vw, 30px);
+    line-height: 1.5;
+}
+
+.welcome-panel p:last-child {
+    margin-bottom: 0;
+    color: var(--color-text-muted);
+    line-height: 1.8;
+}
+
+.bottom-navigation {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    min-height: 72px;
+    padding: var(--space-2);
+    padding-bottom: max(var(--space-2), env(safe-area-inset-bottom));
+    background: rgba(23, 23, 31, 0.97);
+    border-top: 1px solid var(--color-border);
+    backdrop-filter: blur(16px);
+}
+
+.nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 0;
+    padding: var(--space-2);
+    color: var(--color-text-muted);
+    background: transparent;
+    border: 0;
+    border-radius: var(--radius-medium);
+    font-size: 11px;
+    cursor: pointer;
+    transition: color var(--transition-fast),
+                background var(--transition-fast);
+}
+
+.nav-icon {
+    font-size: 21px;
+    line-height: 1.2;
+}
+
+.nav-item.active {
+    color: var(--color-gold);
+    background: rgba(201, 164, 92, 0.09);
+}
+
+@media (min-width: 760px) {
+    .main-content {
+        padding: var(--space-6);
+        padding-bottom: var(--space-6);
+    }
+
+    .bottom-navigation {
+        position: static;
+        margin-top: auto;
+        border-top: 1px solid var(--color-border);
+    }
+
+    .welcome-panel {
+        padding: var(--space-6);
+    }
+}
+
+@media (min-width: 1100px) {
+    .app-shell {
+        max-width: 1500px;
+        margin-inline: auto;
+        border-inline: 1px solid var(--color-border);
+    }
+
+    .bottom-navigation {
+        grid-template-columns: repeat(4, minmax(100px, 160px));
+        justify-content: center;
+    }
+}
+
+/* LOKA FUSION — LUXURY LAYOUT UPGRADE */
+
+.topbar {
+    background: rgba(23, 23, 31, 0.94);
+    border-bottom: 1px solid rgba(201, 164, 92, 0.28);
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22);
+    backdrop-filter: blur(18px);
+}
+
+.brand-mark {
+    background: linear-gradient(
+        145deg,
+        rgba(201, 164, 92, 0.16),
+        rgba(167, 139, 250, 0.08)
+    );
+    box-shadow:
+        0 0 18px rgba(201, 164, 92, 0.12),
+        inset 0 0 12px rgba(201, 164, 92, 0.06);
+}
+
+.brand-name {
+    letter-spacing: 0.5px;
+    text-shadow: 0 0 18px rgba(201, 164, 92, 0.12);
+}
+
+.main-content {
+    padding-top: 28px;
+}
+
+.welcome-panel {
+    position: relative;
+    overflow: hidden;
+    background:
+        radial-gradient(
+            circle at 8% 12%,
+            rgba(167, 139, 250, 0.13),
+            transparent 42%
+        ),
+        linear-gradient(
+            135deg,
+            #17171F 0%,
+            #1B1925 55%,
+            #17171F 100%
+        );
+    border: 1px solid rgba(201, 164, 92, 0.24);
+    box-shadow:
+        0 18px 42px rgba(0, 0, 0, 0.28),
+        inset 0 1px 0 rgba(255, 255, 255, 0.035);
+}
+
+.welcome-panel::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 8%;
+    width: 110px;
+    height: 1px;
+    background: linear-gradient(
+        90deg,
+        transparent,
+        var(--color-gold),
+        transparent
+    );
+    opacity: 0.8;
+}
+
+.welcome-panel h1 {
+    text-shadow: 0 2px 18px rgba(201, 164, 92, 0.08);
+}
+
+.screen > .welcome-panel {
+    margin-bottom: 22px;
+}
+
+button:not(.nav-item) {
+    color: var(--color-gold);
+    background: linear-gradient(
+        145deg,
+        rgba(201, 164, 92, 0.15),
+        rgba(201, 164, 92, 0.07)
+    );
+    border: 1px solid rgba(201, 164, 92, 0.42);
+    border-radius: 10px;
+    font-weight: 600;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035);
+    cursor: pointer;
+}
+
+button:not(.nav-item):not(:disabled):hover {
+    background: linear-gradient(
+        145deg,
+        rgba(201, 164, 92, 0.23),
+        rgba(167, 139, 250, 0.12)
+    );
+    border-color: var(--color-gold);
+    box-shadow: 0 0 18px rgba(201, 164, 92, 0.10);
+}
+
+button:not(.nav-item):disabled {
+    opacity: 0.42;
+}
+
+input:not([type="checkbox"]),
+textarea,
+select {
+    color: var(--color-ivory);
+    background: #101017;
+    border: 1px solid rgba(167, 139, 250, 0.25);
+    border-radius: 9px;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+    border-color: var(--color-gold);
+    box-shadow: 0 0 0 3px rgba(201, 164, 92, 0.09);
+    outline: none;
+}
+
+.bottom-navigation {
+    background: rgba(23, 23, 31, 0.96);
+    border-top: 1px solid rgba(201, 164, 92, 0.24);
+    box-shadow: 0 -10px 32px rgba(0, 0, 0, 0.24);
+    backdrop-filter: blur(20px);
+}
+
+.nav-item {
+    position: relative;
+    transition:
+        color var(--transition-fast),
+        background var(--transition-fast),
+        box-shadow var(--transition-fast);
+}
+
+.nav-item.active {
+    background: linear-gradient(
+        145deg,
+        rgba(201, 164, 92, 0.14),
+        rgba(167, 139, 250, 0.07)
+    );
+    box-shadow: inset 0 0 18px rgba(201, 164, 92, 0.045);
+}
+
+.nav-item.active .nav-icon {
+    filter: drop-shadow(0 0 7px rgba(201, 164, 92, 0.42));
+}
+
+@media (max-width: 480px) {
+    .main-content {
+        padding-right: 14px;
+        padding-left: 14px;
+    }
+
+    .welcome-panel {
+        padding: 22px 18px;
+    }
+
+    .bottom-navigation {
+        min-height: 76px;
+    }
+}

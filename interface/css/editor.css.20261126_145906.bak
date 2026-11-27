@@ -1,0 +1,124 @@
+/* LOKA Fusion — Code Editor */
+
+.editor-container {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-height: 320px;
+    overflow: hidden;
+    direction: ltr;
+    background: var(--color-background);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-medium);
+}
+
+.editor-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-height: 46px;
+    padding: var(--space-2) var(--space-3);
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-border);
+    direction: ltr;
+}
+
+.editor-file-name {
+    overflow: hidden;
+    color: var(--color-text);
+    font-family: var(--font-code);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.editor-status {
+    color: var(--color-text-muted);
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.editor-body {
+    display: flex;
+    flex: 1;
+    min-height: 260px;
+    overflow: auto;
+    direction: ltr;
+    background: var(--color-background);
+}
+
+.editor-gutter {
+    flex: 0 0 auto;
+    min-width: 42px;
+    padding: var(--space-3) var(--space-2);
+    color: var(--color-muted);
+    background: var(--color-surface);
+    border-right: 1px solid var(--color-border);
+    font-family: var(--font-code);
+    font-size: 12px;
+    line-height: 1.7;
+    text-align: right;
+    user-select: none;
+}
+
+.editor-code {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: var(--space-3);
+    color: var(--color-ivory);
+    font-family: var(--font-code);
+    font-size: 13px;
+    line-height: 1.7;
+    white-space: pre;
+    tab-size: 4;
+}
+
+.editor-input {
+    display: block;
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+    min-height: 260px;
+    padding: var(--space-3);
+    resize: none;
+    overflow: auto;
+    color: var(--color-ivory);
+    background: transparent;
+    border: 0;
+    outline: none;
+    font-family: var(--font-code);
+    font-size: 13px;
+    line-height: 1.7;
+    direction: ltr;
+    text-align: left;
+    white-space: pre;
+    tab-size: 4;
+    caret-color: var(--color-gold);
+}
+
+.editor-input::selection {
+    color: var(--color-obsidian);
+    background: var(--color-violet);
+}
+
+.editor-input:focus {
+    outline: none;
+}
+
+.editor-panel {
+    width: 100%;
+    margin-top: var(--space-4);
+    padding: var(--space-3);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-medium);
+}
+
+.editor-panel-title {
+    margin: 0 0 var(--space-3);
+    color: var(--color-gold);
+    font-size: 13px;
+    font-weight: 700;
+}

@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0B0B10">
+    <meta name="description" content="LOKA Fusion - Mobile Development Environment">
+
+    <title>LOKA Fusion</title>
+
+    <link rel="stylesheet" href="css/theme.css">
+    <link rel="stylesheet" href="css/layout.css">
+    <link rel="stylesheet" href="css/editor.css">
+</head>
+<body>
+    <div id="app" class="app-shell">
+
+        <header id="topbar" class="topbar">
+            <div class="brand">
+                <span class="brand-mark">L</span>
+                <span class="brand-name">LOKA Fusion</span>
+            </div>
+
+            <div class="topbar-actions">
+                <button id="language-toggle" type="button" aria-label="Change language">EN</button>
+                <button id="settings-button" type="button" aria-label="Settings">⚙</button>
+            </div>
+        </header>
+
+        <main id="main-content" class="main-content">
+            <section id="workspace" class="screen active" aria-label="Workspace">
+                <div class="welcome-panel">
+                    <p class="eyebrow">DEVELOPMENT ENVIRONMENT</p>
+                    <h1 data-i18n="welcome">مرحباً بك في LOKA Fusion</h1>
+                    <p data-i18n="subtitle">بيئة تطويرك، في مكان واحد.</p>
+                </div>
+
+                <div id="workspace-content"></div>
+            </section>
+        </main>
+
+        <nav id="bottom-navigation" class="bottom-navigation" aria-label="Main navigation">
+            <button class="nav-item active" data-screen="workspace" type="button">
+                <span class="nav-icon">⌂</span>
+                <span data-i18n="home">الرئيسية</span>
+            </button>
+
+            <button class="nav-item" data-screen="explorer" type="button">
+                <span class="nav-icon">▤</span>
+                <span data-i18n="files">الملفات</span>
+            </button>
+
+            <button class="nav-item" data-screen="editor" type="button">
+                <span class="nav-icon">⌘</span>
+                <span data-i18n="editor">المحرر</span>
+            </button>
+
+            <button class="nav-item" data-screen="terminal" type="button">
+                <span class="nav-icon">›_</span>
+                <span data-i18n="terminal">الطرفية</span>
+            </button>
+        </nav>
+
+    </div>
+
+    <script src="js/api.js" defer></script>
+    <script src="js/editor.js" defer></script>
+    <script src="js/app.js" defer></script>
+</body>
+</html>

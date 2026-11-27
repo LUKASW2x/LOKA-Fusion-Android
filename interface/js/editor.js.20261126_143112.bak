@@ -1,0 +1,199 @@
+/* LOKA Fusion — Editor Interface Integration */
+
+(() => {
+    "use strict";
+
+    class LokaEditor {
+        constructor(api) {
+            if (!api) {
+                throw new Error("LokaAPI is required");
+            }
+
+            this.api = api;
+            this.state = null;
+            this.input = null;
+            this.statusElement = null;
+            this.syncing = false;
+        }
+
+        attach(input, statusElement = null) {
+            if (!input) {
+                throw new Error("Editor input element is required");
+            }
+
+            this.input = input;
+            this.statusElement = statusElement;
+
+            input.addEventListener("input", () => {
+                this.handleInput().catch(error => this.showError(error));
+            });
+
+            input.addEventListener("keydown", event => {
+                this.handleKeydown(event).catch(error => this.showError(error));
+            });
+        }
+
+        async refresh() {
+            const state = await this.api.getEditorState();
+            this.applyState(state);
+            return state;
+        }
+
+        applyState(state) {
+            this.state = state;
+
+            if (this.input && this.input.value !== state.text) {
+                const previousStart = this.input.selectionStart;
+                const previousEnd = this.input.selectionEnd;
+
+                this.syncing = true;
+                this.input.value = state.text;
+
+                const position = Math.min(
+                    Number(state.cursor) || 0,
+                    this.input.value.length
+                );
+
+                this.input.setSelectionRange(position, position);
+                this.syncing = false;
+
+                if (previousStart === previousEnd) {
+                    this.input.setSelectionRange(position, position);
+                }
+            }
+
+            this.renderStatus(state.status);
+        }
+
+        renderStatus(status = {}) {
+            if (!this.statusElement) {
+                return;
+            }
+
+            const dirty = status.is_dirty ? "● Modified" : "Saved";
+
+            this.statusElement.textContent =
+                `${dirty} | Lines: ${status.line_count ?? 1}`;
+        }
+
+        async handleInput() {
+            if (this.syncing || !this.input) {
+                return;
+            }
+
+            const value = this.input.value;
+            const current = this.state?.text ?? "";
+
+            let prefix = 0;
+
+            while (
+                prefix < current.length &&
+                prefix < value.length &&
+                current[prefix] === value[prefix]
+            ) {
+                prefix++;
+            }
+
+            let suffix = 0;
+
+            while (
+                suffix < current.length - prefix &&
+                suffix < value.length - prefix &&
+                current[current.length - 1 - suffix] ===
+                    value[value.length - 1 - suffix]
+            ) {
+                suffix++;
+            }
+
+            const removedLength = current.length - prefix - suffix;
+            const inserted = value.slice(prefix, value.length - suffix);
+
+            if (removedLength > 0) {
+                const moveResult = await this.api.move("file_start");
+                this.applyState(moveResult);
+
+                for (let i = 0; i < prefix; i++) {
+                    await this.api.move("right");
+                }
+
+                for (let i = 0; i < removedLength; i++) {
+                    await this.api.deleteForward();
+                }
+            } else {
+                const moveResult = await this.api.move("file_start");
+                this.applyState(moveResult);
+
+                for (let i = 0; i < prefix; i++) {
+                    await this.api.move("right");
+                }
+            }
+
+            if (inserted) {
+                await this.api.insertText(inserted);
+            }
+
+            await this.refresh();
+
+            if (this.input) {
+                const position = Math.min(
+                    prefix + inserted.length,
+                    this.input.value.length
+                );
+
+                this.input.setSelectionRange(position, position);
+            }
+        }
+
+        async handleKeydown(event) {
+            if (!this.input) {
+                return;
+            }
+
+            const commands = {
+                Backspace: "backspace",
+                Delete: "delete_forward",
+                ArrowLeft: "left",
+                ArrowRight: "right",
+                ArrowUp: "up",
+                ArrowDown: "down",
+                Home: "home",
+                End: "end"
+            };
+
+            if (event.key === "Enter") {
+                event.preventDefault();
+                this.applyState(await this.api.newline());
+                return;
+            }
+
+            if (event.key === "Tab") {
+                event.preventDefault();
+                this.applyState(await this.api.insertText("    "));
+                return;
+            }
+
+            const command = commands[event.key];
+
+            if (command) {
+                event.preventDefault();
+
+                const result = command === "backspace"
+                    ? await this.api.backspace()
+                    : command === "delete_forward"
+                        ? await this.api.deleteForward()
+                        : await this.api.move(command);
+
+                this.applyState(result);
+            }
+        }
+
+        showError(error) {
+            if (this.statusElement) {
+                this.statusElement.textContent =
+                    `Error: ${error.message}`;
+            }
+        }
+    }
+
+    window.LokaEditor = LokaEditor;
+})();

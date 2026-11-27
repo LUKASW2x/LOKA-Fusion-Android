@@ -1,0 +1,476 @@
+/* LOKA Fusion — Main Application */
+
+(() => {
+    "use strict";
+
+    const main = document.getElementById("main-content");
+
+    if (!main || !window.LokaAPI || !window.LokaEditor) {
+        throw new Error("LOKA application dependencies are missing");
+    }
+
+    main.insertAdjacentHTML("beforeend", `
+        <section id="explorer" class="screen">
+            <div class="welcome-panel">
+                <h1 data-i18n="filesTitle">مستكشف الملفات</h1>
+                <p data-i18n="filesDescription">افتح ملفات مشروعك واحفظ تعديلاتك.</p>
+            </div>
+
+            <div class="editor-panel">
+                <label for="file-path" data-i18n="filePath">مسار الملف</label>
+                <input id="file-path" type="text"
+                    placeholder="example.py"
+                    dir="ltr">
+
+                <div class="explorer-actions">
+                    <button id="open-file" type="button" data-i18n="open">فتح</button>
+                    <button id="new-file" type="button" data-i18n="new">ملف جديد</button>
+                </div>
+
+                <p id="file-message" role="status"></p>
+            </div>
+        </section>
+
+        <section id="editor" class="screen">
+            
+            <div class="editor-workspace">
+                <aside id="editor-file-sidebar" class="file-sidebar">
+                    <div class="file-sidebar-header">
+                        <span>ملفات المشروع</span>
+                        <button id="file-tree-refresh" type="button"
+                                aria-label="Refresh files">↻</button>
+                    </div>
+                    <div id="file-tree-path" class="file-tree-path" dir="ltr">.</div>
+                    <div id="file-tree" class="file-tree" role="tree">
+                        <p class="file-tree-loading">جارٍ تحميل الملفات...</p>
+                    </div>
+                </aside>
+                <div class="editor-container">
+                <div class="editor-toolbar">
+                    <span class="editor-file-name">untitled</span>
+                    <button id="save-file" type="button" data-i18n="save">حفظ</button>
+                </div>
+
+                <div class="editor-body">
+                    <div id="editor-gutter" class="editor-gutter" aria-hidden="true">1</div>
+                    <textarea
+                        id="code-input"
+                        class="editor-input"
+                        dir="ltr"
+                        spellcheck="false"
+                        autocapitalize="off"
+                        autocomplete="off"
+                        autocorrect="off"
+                        aria-label="Code editor"
+                        placeholder="Start coding..."
+                    ></textarea>
+                </div>
+            </div>
+
+            
+            </div>
+<div class="editor-panel">
+                <p class="editor-panel-title" data-i18n="editorStatus">حالة المحرر</p>
+                <p id="editor-status" role="status">Waiting for backend...</p>
+            </div>
+        </section>
+
+        <section id="terminal" class="screen">
+            <div class="welcome-panel">
+                <h1 data-i18n="terminalTitle">الطرفية</h1>
+                <p data-i18n="terminalDescription">نفّذ أوامر Linux داخل بيئة Termux.</p>
+            </div>
+            <div class="terminal-container">
+                <div class="terminal-toolbar">
+                    <span id="terminal-cwd" dir="ltr">~/loka-hybrid-ide</span>
+                    <button id="terminal-stop" type="button" disabled data-i18n="terminalStop">إيقاف</button>
+                </div>
+                <div id="terminal-output" class="terminal-output" role="log" aria-live="polite" dir="ltr">
+                    <div class="terminal-welcome">LOKA Fusion Terminal — Ready</div>
+                </div>
+                <form id="terminal-form" class="terminal-input-row">
+                    <label for="terminal-command" dir="ltr">$</label>
+                    <input id="terminal-command" type="text" dir="ltr"
+                        autocomplete="off" autocapitalize="off"
+                        spellcheck="false" placeholder="Enter Linux command..."
+                        aria-label="Linux command">
+                    <button id="terminal-run" type="submit" data-i18n="terminalRun">تشغيل</button>
+                </form>
+                <p id="terminal-status" role="status" data-i18n="terminalReady">جاهز لاستقبال الأوامر</p>
+            </div>
+        </section>
+
+        <section id="settings" class="screen">
+            <div class="welcome-panel">
+                <h1 data-i18n="settingsTitle">الإعدادات</h1>
+                <p data-i18n="settingsDescription">
+                    إعدادات واجهة LOKA Fusion.
+                </p>
+                <button id="settings-language" type="button">
+                    Change language / تغيير اللغة
+                </button>
+            </div>
+        </section>
+    `);
+
+    const screens = Array.from(
+        document.querySelectorAll(".screen")
+    );
+
+    function showScreen(name) {
+        screens.forEach(screen => {
+            screen.classList.toggle(
+                "active",
+                screen.id === name
+            );
+        });
+
+        document.querySelectorAll(".nav-item").forEach(button => {
+            button.classList.toggle(
+                "active",
+                button.dataset.screen === name
+            );
+        });
+    }
+
+    document.querySelectorAll("[data-screen]").forEach(button => {
+        button.addEventListener("click", () => {
+            showScreen(button.dataset.screen);
+        });
+    });
+
+    const translations = {
+        ar: {
+            welcome: "مرحباً بك في LOKA Fusion",
+            subtitle: "بيئة تطويرك، في مكان واحد.",
+            home: "الرئيسية",
+            files: "الملفات",
+            editor: "المحرر",
+            terminal: "الطرفية",
+            filesTitle: "مستكشف الملفات",
+            filesDescription: "افتح ملفات مشروعك واحفظ تعديلاتك.",
+            filePath: "مسار الملف",
+            open: "فتح",
+            new: "ملف جديد",
+            save: "حفظ",
+            editorStatus: "حالة المحرر",
+            terminalTitle: "الطرفية",
+            terminalDescription: "نفّذ أوامر Linux داخل بيئة Termux.",
+            terminalStop: "إيقاف",
+            terminalRun: "تشغيل",
+            terminalReady: "جاهز لاستقبال الأوامر",
+            terminalNote: "لم نربط تنفيذ أوامر النظام بعد.",
+            settingsTitle: "الإعدادات",
+            settingsDescription: "إعدادات واجهة LOKA Fusion."
+        },
+        en: {
+            welcome: "Welcome to LOKA Fusion",
+            subtitle: "Your development environment in one place.",
+            home: "Home",
+            files: "Files",
+            editor: "Editor",
+            terminal: "Terminal",
+            filesTitle: "Project Explorer",
+            filesDescription: "Open project files and save your changes.",
+            filePath: "File path",
+            open: "Open",
+            new: "New file",
+            save: "Save",
+            editorStatus: "Editor status",
+            terminalTitle: "Terminal",
+            terminalDescription: "Run Linux commands in your Termux environment.",
+            terminalStop: "Stop",
+            terminalRun: "Run",
+            terminalReady: "Ready for commands",
+            terminalNote: "System command execution is not connected yet.",
+            settingsTitle: "Settings",
+            settingsDescription: "LOKA Fusion interface settings."
+        }
+    };
+
+    let language = "ar";
+
+    function setLanguage(nextLanguage) {
+        language = nextLanguage;
+
+        document.documentElement.lang = language;
+        document.documentElement.dir =
+            language === "ar" ? "rtl" : "ltr";
+
+        document.querySelectorAll("[data-i18n]").forEach(element => {
+            const key = element.dataset.i18n;
+            const value = translations[language][key];
+
+            if (value) {
+                element.textContent = value;
+            }
+        });
+
+        const toggle = document.getElementById("language-toggle");
+        if (toggle) {
+            toggle.textContent = language === "ar" ? "EN" : "عربي";
+        }
+
+        editor.renderStatus(editor.state?.status);
+    }
+
+    function toggleLanguage() {
+        setLanguage(language === "ar" ? "en" : "ar");
+    }
+
+    document.getElementById("language-toggle")
+        ?.addEventListener("click", toggleLanguage);
+
+    document.getElementById("settings-language")
+        ?.addEventListener("click", toggleLanguage);
+
+    document.getElementById("settings-button")
+        ?.addEventListener("click", () => showScreen("settings"));
+
+    const input = document.getElementById("code-input");
+    const status = document.getElementById("editor-status");
+    const message = document.getElementById("file-message");
+    const pathInput = document.getElementById("file-path");
+
+    const editor = new window.LokaEditor(window.LokaAPI);
+    const gutter = document.getElementById("editor-gutter");
+    editor.attach(input, status, gutter);
+
+    async function runAction(action, successMessage) {
+        try {
+            const result = await action();
+
+            if (result && result.text !== undefined) {
+                editor.applyState(result);
+            }
+
+            if (successMessage) {
+                message.textContent = successMessage;
+            }
+
+            return result;
+        } catch (error) {
+            const target = message || status;
+            target.textContent = `Error: ${error.message}`;
+            throw error;
+        }
+    }
+
+
+    const terminalForm = document.getElementById("terminal-form");
+    const terminalInput = document.getElementById("terminal-command");
+    const terminalOutput = document.getElementById("terminal-output");
+    const terminalStatus = document.getElementById("terminal-status");
+    const terminalCwd = document.getElementById("terminal-cwd");
+    const terminalRunButton = document.getElementById("terminal-run");
+    const terminalStopButton = document.getElementById("terminal-stop");
+
+    let terminalRunning = false;
+
+    function appendTerminalText(parent, className, value) {
+        if (!value) return;
+        const element = document.createElement("div");
+        element.className = className;
+        element.textContent = value;
+        parent.appendChild(element);
+    }
+
+    function appendTerminalEntry(command, result = null, error = null) {
+        const entry = document.createElement("div");
+        entry.className = "terminal-entry";
+
+        appendTerminalText(entry, "terminal-command", "$ " + command);
+
+        if (result) {
+            appendTerminalText(entry, "terminal-result", result.stdout);
+            appendTerminalText(entry, "terminal-error", result.stderr);
+
+            if (result.returncode !== 0) {
+                appendTerminalText(
+                    entry,
+                    "terminal-error",
+                    "[exit code: " + result.returncode + "]"
+                );
+            }
+        }
+
+        if (error) {
+            appendTerminalText(entry, "terminal-error", error);
+        }
+
+        terminalOutput.appendChild(entry);
+        terminalOutput.scrollTop = terminalOutput.scrollHeight;
+    }
+
+    function setTerminalRunning(running) {
+        terminalRunning = running;
+        terminalInput.disabled = running;
+        terminalRunButton.disabled = running;
+        terminalStopButton.disabled = !running;
+    }
+
+    if (terminalForm) {
+        terminalForm.addEventListener("submit", async event => {
+            event.preventDefault();
+
+            const command = terminalInput.value.trim();
+            if (!command || terminalRunning) return;
+
+            if (command === "clear") {
+                terminalOutput.replaceChildren();
+            }
+
+            appendTerminalEntry(command);
+            terminalInput.value = "";
+            setTerminalRunning(true);
+
+            terminalStatus.textContent =
+                language === "ar" ? "جارٍ تنفيذ الأمر..." : "Running command...";
+
+            try {
+                const result = await window.LokaAPI.runTerminal(command, 30);
+
+                if (result.cwd) {
+                    terminalCwd.textContent = result.cwd;
+                }
+
+                const lastEntry = terminalOutput.lastElementChild;
+                if (lastEntry) {
+                    if (result.stdout) {
+                        appendTerminalText(lastEntry, "terminal-result", result.stdout);
+                    }
+                    if (result.stderr) {
+                        appendTerminalText(lastEntry, "terminal-error", result.stderr);
+                    }
+                    if (result.returncode !== 0) {
+                        appendTerminalText(
+                            lastEntry,
+                            "terminal-error",
+                            "[exit code: " + result.returncode + "]"
+                        );
+                    }
+                }
+
+                terminalStatus.textContent = result.timed_out
+                    ? (language === "ar" ? "انتهت مهلة التنفيذ" : "Command timed out")
+                    : (result.success
+                        ? (language === "ar" ? "اكتمل التنفيذ" : "Command completed")
+                        : (language === "ar" ? "انتهى الأمر بخطأ" : "Command failed"));
+            } catch (error) {
+                appendTerminalEntry("", null, error.message);
+                terminalStatus.textContent =
+                    language === "ar" ? "تعذر تنفيذ الأمر" : "Command failed";
+            } finally {
+                setTerminalRunning(false);
+                terminalInput.focus();
+            }
+        });
+    }
+
+    if (terminalStopButton) {
+        terminalStopButton.addEventListener("click", async () => {
+            if (!terminalRunning) return;
+
+            terminalStopButton.disabled = true;
+            terminalStatus.textContent =
+                language === "ar" ? "جارٍ طلب إيقاف الأمر..." : "Requesting command stop...";
+
+            try {
+                const result = await window.LokaAPI.stopTerminal();
+
+                terminalStatus.textContent = result.stopped
+                    ? (language === "ar" ? "تم إيقاف الأمر" : "Command stopped")
+                    : (language === "ar" ? "لا يوجد أمر جارٍ إيقافه" : "No running command");
+            } catch (error) {
+                terminalStatus.textContent = error.message;
+            }
+        });
+    }
+
+    document.getElementById("open-file")
+        .addEventListener("click", async () => {
+            const path = pathInput.value.trim();
+
+            if (!path) {
+                message.textContent = "Enter a file path first.";
+                return;
+            }
+
+            try {
+                const result = await runAction(
+                    () => window.LokaAPI.openFile(path),
+                    "File opened"
+                );
+
+                document.querySelector(".editor-file-name").textContent =
+                    path;
+
+                showScreen("editor");
+                input.focus();
+                return result;
+            } catch (_) {
+                // Error is displayed by runAction.
+            }
+        });
+
+    document.getElementById("save-file")
+        .addEventListener("click", async () => {
+            try {
+                const result = await runAction(
+                    () => window.LokaAPI.saveFile(),
+                    "File saved"
+                );
+
+                if (result.saved_path) {
+                    document.querySelector(".editor-file-name").textContent =
+                        result.saved_path;
+                }
+            } catch (_) {
+                // Error is displayed by runAction.
+            }
+        });
+
+    document.getElementById("new-file")
+        .addEventListener("click", async () => {
+            try {
+                await runAction(
+                    () => window.LokaAPI.newFile(false),
+                    "New document created"
+                );
+
+                document.querySelector(".editor-file-name").textContent =
+                    "untitled";
+
+                showScreen("editor");
+                input.focus();
+            } catch (_) {
+                // Unsaved changes are protected by the backend.
+            }
+        });
+
+    async function initialize() {
+        try {
+            await window.LokaAPI.health();
+            editor.backendConnected = true;
+            await editor.refresh();
+
+            const terminalState = await window.LokaAPI.getTerminalState();
+            if (terminalState.cwd) {
+                terminalCwd.textContent = terminalState.cwd;
+            }
+        } catch (error) {
+            editor.backendConnected = false;
+            editor.renderStatus(editor.state?.status);
+            console.error("LOKA initialization:", error);
+        }
+    }
+
+    setLanguage("ar");
+    initialize();
+
+    window.LokaApp = Object.freeze({
+        showScreen,
+        toggleLanguage,
+        getLanguage: () => language
+    });
+})();

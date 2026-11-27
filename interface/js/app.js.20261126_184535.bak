@@ -1,0 +1,306 @@
+/* LOKA Fusion — Main Application */
+
+(() => {
+    "use strict";
+
+    const main = document.getElementById("main-content");
+
+    if (!main || !window.LokaAPI || !window.LokaEditor) {
+        throw new Error("LOKA application dependencies are missing");
+    }
+
+    main.insertAdjacentHTML("beforeend", `
+        <section id="explorer" class="screen">
+            <div class="welcome-panel">
+                <h1 data-i18n="filesTitle">مستكشف الملفات</h1>
+                <p data-i18n="filesDescription">افتح ملفات مشروعك واحفظ تعديلاتك.</p>
+            </div>
+
+            <div class="editor-panel">
+                <label for="file-path" data-i18n="filePath">مسار الملف</label>
+                <input id="file-path" type="text"
+                    placeholder="example.py"
+                    dir="ltr">
+
+                <div class="explorer-actions">
+                    <button id="open-file" type="button" data-i18n="open">فتح</button>
+                    <button id="new-file" type="button" data-i18n="new">ملف جديد</button>
+                </div>
+
+                <p id="file-message" role="status"></p>
+            </div>
+        </section>
+
+        <section id="editor" class="screen">
+            <div class="editor-container">
+                <div class="editor-toolbar">
+                    <span class="editor-file-name">untitled</span>
+                    <button id="save-file" type="button" data-i18n="save">حفظ</button>
+                </div>
+
+                <div class="editor-body">
+                    <div id="editor-gutter" class="editor-gutter" aria-hidden="true">1</div>
+                    <textarea
+                        id="code-input"
+                        class="editor-input"
+                        dir="ltr"
+                        spellcheck="false"
+                        autocapitalize="off"
+                        autocomplete="off"
+                        autocorrect="off"
+                        aria-label="Code editor"
+                        placeholder="Start coding..."
+                    ></textarea>
+                </div>
+            </div>
+
+            <div class="editor-panel">
+                <p class="editor-panel-title" data-i18n="editorStatus">حالة المحرر</p>
+                <p id="editor-status" role="status">Waiting for backend...</p>
+            </div>
+        </section>
+
+        <section id="terminal" class="screen">
+            <div class="welcome-panel">
+                <h1 data-i18n="terminalTitle">الطرفية</h1>
+                <p data-i18n="terminalDescription">
+                    مساحة الطرفية قيد التجهيز.
+                </p>
+                <p data-i18n="terminalNote">
+                    لم نربط تنفيذ أوامر النظام بعد.
+                </p>
+            </div>
+        </section>
+
+        <section id="settings" class="screen">
+            <div class="welcome-panel">
+                <h1 data-i18n="settingsTitle">الإعدادات</h1>
+                <p data-i18n="settingsDescription">
+                    إعدادات واجهة LOKA Fusion.
+                </p>
+                <button id="settings-language" type="button">
+                    Change language / تغيير اللغة
+                </button>
+            </div>
+        </section>
+    `);
+
+    const screens = Array.from(
+        document.querySelectorAll(".screen")
+    );
+
+    function showScreen(name) {
+        screens.forEach(screen => {
+            screen.classList.toggle(
+                "active",
+                screen.id === name
+            );
+        });
+
+        document.querySelectorAll(".nav-item").forEach(button => {
+            button.classList.toggle(
+                "active",
+                button.dataset.screen === name
+            );
+        });
+    }
+
+    document.querySelectorAll("[data-screen]").forEach(button => {
+        button.addEventListener("click", () => {
+            showScreen(button.dataset.screen);
+        });
+    });
+
+    const translations = {
+        ar: {
+            welcome: "مرحباً بك في LOKA Fusion",
+            subtitle: "بيئة تطويرك، في مكان واحد.",
+            home: "الرئيسية",
+            files: "الملفات",
+            editor: "المحرر",
+            terminal: "الطرفية",
+            filesTitle: "مستكشف الملفات",
+            filesDescription: "افتح ملفات مشروعك واحفظ تعديلاتك.",
+            filePath: "مسار الملف",
+            open: "فتح",
+            new: "ملف جديد",
+            save: "حفظ",
+            editorStatus: "حالة المحرر",
+            terminalTitle: "الطرفية",
+            terminalDescription: "مساحة الطرفية قيد التجهيز.",
+            terminalNote: "لم نربط تنفيذ أوامر النظام بعد.",
+            settingsTitle: "الإعدادات",
+            settingsDescription: "إعدادات واجهة LOKA Fusion."
+        },
+        en: {
+            welcome: "Welcome to LOKA Fusion",
+            subtitle: "Your development environment in one place.",
+            home: "Home",
+            files: "Files",
+            editor: "Editor",
+            terminal: "Terminal",
+            filesTitle: "Project Explorer",
+            filesDescription: "Open project files and save your changes.",
+            filePath: "File path",
+            open: "Open",
+            new: "New file",
+            save: "Save",
+            editorStatus: "Editor status",
+            terminalTitle: "Terminal",
+            terminalDescription: "Terminal workspace is under development.",
+            terminalNote: "System command execution is not connected yet.",
+            settingsTitle: "Settings",
+            settingsDescription: "LOKA Fusion interface settings."
+        }
+    };
+
+    let language = "ar";
+
+    function setLanguage(nextLanguage) {
+        language = nextLanguage;
+
+        document.documentElement.lang = language;
+        document.documentElement.dir =
+            language === "ar" ? "rtl" : "ltr";
+
+        document.querySelectorAll("[data-i18n]").forEach(element => {
+            const key = element.dataset.i18n;
+            const value = translations[language][key];
+
+            if (value) {
+                element.textContent = value;
+            }
+        });
+
+        const toggle = document.getElementById("language-toggle");
+        if (toggle) {
+            toggle.textContent = language === "ar" ? "EN" : "عربي";
+        }
+
+        editor.renderStatus(editor.state?.status);
+    }
+
+    function toggleLanguage() {
+        setLanguage(language === "ar" ? "en" : "ar");
+    }
+
+    document.getElementById("language-toggle")
+        ?.addEventListener("click", toggleLanguage);
+
+    document.getElementById("settings-language")
+        ?.addEventListener("click", toggleLanguage);
+
+    document.getElementById("settings-button")
+        ?.addEventListener("click", () => showScreen("settings"));
+
+    const input = document.getElementById("code-input");
+    const status = document.getElementById("editor-status");
+    const message = document.getElementById("file-message");
+    const pathInput = document.getElementById("file-path");
+
+    const editor = new window.LokaEditor(window.LokaAPI);
+    const gutter = document.getElementById("editor-gutter");
+    editor.attach(input, status, gutter);
+
+    async function runAction(action, successMessage) {
+        try {
+            const result = await action();
+
+            if (result && result.text !== undefined) {
+                editor.applyState(result);
+            }
+
+            if (successMessage) {
+                message.textContent = successMessage;
+            }
+
+            return result;
+        } catch (error) {
+            const target = message || status;
+            target.textContent = `Error: ${error.message}`;
+            throw error;
+        }
+    }
+
+    document.getElementById("open-file")
+        .addEventListener("click", async () => {
+            const path = pathInput.value.trim();
+
+            if (!path) {
+                message.textContent = "Enter a file path first.";
+                return;
+            }
+
+            try {
+                const result = await runAction(
+                    () => window.LokaAPI.openFile(path),
+                    "File opened"
+                );
+
+                document.querySelector(".editor-file-name").textContent =
+                    path;
+
+                showScreen("editor");
+                input.focus();
+                return result;
+            } catch (_) {
+                // Error is displayed by runAction.
+            }
+        });
+
+    document.getElementById("save-file")
+        .addEventListener("click", async () => {
+            try {
+                const result = await runAction(
+                    () => window.LokaAPI.saveFile(),
+                    "File saved"
+                );
+
+                if (result.saved_path) {
+                    document.querySelector(".editor-file-name").textContent =
+                        result.saved_path;
+                }
+            } catch (_) {
+                // Error is displayed by runAction.
+            }
+        });
+
+    document.getElementById("new-file")
+        .addEventListener("click", async () => {
+            try {
+                await runAction(
+                    () => window.LokaAPI.newFile(false),
+                    "New document created"
+                );
+
+                document.querySelector(".editor-file-name").textContent =
+                    "untitled";
+
+                showScreen("editor");
+                input.focus();
+            } catch (_) {
+                // Unsaved changes are protected by the backend.
+            }
+        });
+
+    async function initialize() {
+        try {
+            await window.LokaAPI.health();
+            editor.backendConnected = true;
+            await editor.refresh();
+        } catch (error) {
+            editor.backendConnected = false;
+            editor.renderStatus(editor.state?.status);
+            console.error("LOKA initialization:", error);
+        }
+    }
+
+    setLanguage("ar");
+    initialize();
+
+    window.LokaApp = Object.freeze({
+        showScreen,
+        toggleLanguage,
+        getLanguage: () => language
+    });
+})();

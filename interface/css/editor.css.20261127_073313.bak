@@ -1,0 +1,860 @@
+/* LOKA Fusion — Code Editor */
+
+.editor-container {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    min-height: 320px;
+    overflow: hidden;
+    direction: ltr;
+    background: var(--color-background);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-medium);
+}
+
+.editor-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-height: 46px;
+    padding: var(--space-2) var(--space-3);
+    background: var(--color-surface);
+    border-bottom: 1px solid var(--color-border);
+    direction: ltr;
+}
+
+.editor-file-name {
+    overflow: hidden;
+    color: var(--color-text);
+    font-family: var(--font-code);
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.editor-status {
+    color: var(--color-text-muted);
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+.editor-body {
+    display: flex;
+    flex: 1;
+    min-height: 260px;
+    overflow: auto;
+    direction: ltr;
+    background: var(--color-background);
+}
+
+.editor-gutter {
+    flex: 0 0 auto;
+    min-width: 42px;
+    padding: var(--space-3) var(--space-2);
+    color: var(--color-muted);
+    background: var(--color-surface);
+    border-right: 1px solid var(--color-border);
+    font-family: var(--font-code);
+    font-size: 13px;
+    line-height: 1.7;
+    white-space: pre;
+    overflow: hidden;
+    text-align: right;
+    user-select: none;
+}
+
+.editor-code {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: var(--space-3);
+    color: var(--color-ivory);
+    font-family: var(--font-code);
+    font-size: 13px;
+    line-height: 1.7;
+    white-space: pre;
+    tab-size: 4;
+}
+
+.editor-input {
+    display: block;
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+    min-height: 260px;
+    padding: var(--space-3);
+    resize: none;
+    overflow: auto;
+    color: var(--color-ivory);
+    background: transparent;
+    border: 0;
+    outline: none;
+    font-family: var(--font-code);
+    font-size: 13px;
+    line-height: 1.7;
+    direction: ltr;
+    text-align: left;
+    white-space: pre;
+    tab-size: 4;
+    caret-color: var(--color-gold);
+}
+
+.editor-input::selection {
+    color: var(--color-obsidian);
+    background: var(--color-violet);
+}
+
+.editor-input:focus {
+    outline: none;
+}
+
+.editor-panel {
+    width: 100%;
+    margin-top: var(--space-4);
+    padding: var(--space-3);
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-medium);
+}
+
+.editor-panel-title {
+    margin: 0 0 var(--space-3);
+    color: var(--color-gold);
+    font-size: 13px;
+    font-weight: 700;
+}
+
+
+/* ==========================================
+   LOKA Fusion — Premium Editor Visual Layer
+   ========================================== */
+
+.editor-container {
+    min-height: 420px;
+    border: 1px solid rgba(201, 164, 92, 0.30);
+    border-radius: 20px;
+    background: linear-gradient(145deg, #101018, #0B0B10);
+    box-shadow:
+        0 18px 42px rgba(0, 0, 0, 0.32),
+        inset 0 1px 0 rgba(255, 255, 255, 0.025);
+}
+
+.editor-toolbar {
+    min-height: 58px;
+    padding: 10px 16px;
+    background: linear-gradient(
+        110deg,
+        #1D1B27,
+        #17171F 65%,
+        #201A2B
+    );
+    border-bottom: 1px solid rgba(201, 164, 92, 0.22);
+}
+
+.editor-file-name {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: var(--color-ivory);
+    font-size: 13px;
+    letter-spacing: 0.25px;
+}
+
+.editor-file-name::before {
+    content: "◇";
+    color: var(--color-gold);
+    font-size: 17px;
+}
+
+.editor-toolbar button {
+    min-height: 40px;
+    padding: 8px 18px;
+    color: var(--color-gold);
+    background: linear-gradient(
+        135deg,
+        rgba(201, 164, 92, 0.17),
+        rgba(201, 164, 92, 0.06)
+    );
+    border: 1px solid rgba(201, 164, 92, 0.48);
+    border-radius: 10px;
+    font-weight: 700;
+    transition: all var(--transition-fast);
+}
+
+.editor-toolbar button:active {
+    background: rgba(201, 164, 92, 0.25);
+    transform: scale(0.97);
+}
+
+.editor-body {
+    min-height: 340px;
+    background:
+        radial-gradient(
+            ellipse at 85% 0%,
+            rgba(167, 139, 250, 0.035),
+            transparent 48%
+        ),
+        #0B0B10;
+}
+
+.editor-gutter {
+    min-width: 50px;
+    padding: 16px 10px;
+    color: #777382;
+    background: linear-gradient(
+        180deg,
+        #191821,
+        #14141C
+    );
+    border-right: 1px solid rgba(201, 164, 92, 0.16);
+    line-height: 1.85;
+}
+
+.editor-input {
+    min-height: 340px;
+    padding: 16px;
+    color: #E8E1D5;
+    background: transparent;
+    font-size: 13px;
+    line-height: 1.85;
+    caret-color: var(--color-gold);
+}
+
+.editor-input:focus {
+    background: rgba(167, 139, 250, 0.012);
+}
+
+.editor-input::selection {
+    color: #0B0B10;
+    background: rgba(167, 139, 250, 0.65);
+}
+
+.editor-panel {
+    padding: 18px;
+    background: linear-gradient(
+        135deg,
+        #191821,
+        #17151F
+    );
+    border: 1px solid rgba(201, 164, 92, 0.24);
+    border-radius: 18px;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.18);
+}
+
+.editor-panel-title {
+    color: var(--color-gold);
+    letter-spacing: 0.2px;
+}
+
+#editor-status {
+    color: var(--color-ivory);
+    line-height: 1.9;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+    .editor-container {
+        min-height: 390px;
+        border-radius: 17px;
+    }
+
+    .editor-body,
+    .editor-input {
+        min-height: 300px;
+    }
+
+    .editor-toolbar {
+        padding: 9px 12px;
+    }
+
+    .editor-panel {
+        padding: 15px;
+    }
+}
+
+/* End Premium Editor Visual Layer */
+
+/* LOKA FILE SIDEBAR — PREMIUM LAYER */
+.editor-workspace {
+    display: flex;
+    flex-direction: row;
+    direction: rtl;
+    align-items: stretch;
+    gap: 14px;
+    width: 100%;
+    min-height: 0;
+}
+
+.file-sidebar {
+    direction: rtl;
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 clamp(190px, 25%, 280px);
+    min-width: 0;
+    min-height: 420px;
+    overflow: hidden;
+    background: linear-gradient(160deg, #17171F, #0B0B10);
+    border: 1px solid rgba(201, 164, 92, 0.35);
+    border-radius: 18px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.32);
+}
+
+.file-sidebar-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 54px;
+    padding: 10px 14px;
+    color: #C9A45C;
+    font-weight: 700;
+    border-bottom: 1px solid rgba(201, 164, 92, 0.2);
+    background: linear-gradient(
+        110deg,
+        rgba(201, 164, 92, 0.09),
+        rgba(167, 139, 250, 0.07)
+    );
+}
+
+#file-tree-refresh {
+    width: 34px;
+    height: 34px;
+    color: #C9A45C;
+    background: #17171F;
+    border: 1px solid rgba(201, 164, 92, 0.35);
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+.file-tree-path {
+    padding: 10px 12px;
+    color: #A78BFA;
+    font: 12px "JetBrains Mono", monospace;
+    text-align: left;
+    overflow-wrap: anywhere;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.file-tree {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    padding: 10px;
+    color: #E8E1D5;
+    scrollbar-width: thin;
+    scrollbar-color: #C9A45C #17171F;
+}
+
+.file-tree-loading {
+    padding: 12px;
+    color: #9995A3;
+    text-align: center;
+    font-size: 13px;
+}
+
+.editor-workspace > .editor-container {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+@media (max-width: 600px) {
+    .editor-workspace {
+        gap: 8px;
+    }
+
+    .file-sidebar {
+        flex-basis: 38%;
+        min-width: 125px;
+        min-height: 340px;
+        border-radius: 13px;
+    }
+
+    .file-sidebar-header {
+        padding: 8px;
+        font-size: 12px;
+    }
+
+    .file-tree {
+        padding: 6px;
+    }
+}
+
+/* LOKA FILE TREE ITEMS */
+.file-tree-item {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 38px;
+    padding: 8px 10px;
+    margin: 3px 0;
+    gap: 8px;
+    color: #E8E1D5;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 9px;
+    text-align: right;
+    font-size: 13px;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+    transition: background 0.2s, border-color 0.2s;
+}
+
+.file-tree-item:hover,
+.file-tree-item:focus-visible {
+    background: rgba(201, 164, 92, 0.10);
+    border-color: rgba(201, 164, 92, 0.30);
+    outline: none;
+}
+
+.file-tree-item:active {
+    background: rgba(167, 139, 250, 0.14);
+}
+
+
+/* LOKA FULL WIDTH FILE DRAWER */
+#editor .editor-workspace {
+    display: block;
+    width: 100%;
+    min-width: 0;
+}
+
+#editor .editor-container {
+    display: flex;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    margin: 0;
+}
+
+#editor .file-sidebar {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 1002;
+    width: min(82vw, 320px);
+    min-width: 0;
+    min-height: 0;
+    margin: 0;
+    border-radius: 0;
+    overflow-y: auto;
+    transform: translateX(105%);
+    transition: transform 0.28s ease;
+    box-shadow: -12px 0 35px rgba(0, 0, 0, 0.45);
+}
+
+#editor.file-drawer-open .file-sidebar {
+    transform: translateX(0);
+}
+
+#file-sidebar-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1001;
+    background: rgba(0, 0, 0, 0.62);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.25s ease, visibility 0.25s ease;
+}
+
+#editor.file-drawer-open #file-sidebar-backdrop {
+    opacity: 1;
+    visibility: visible;
+}
+
+#editor .editor-toolbar {
+    min-width: 0;
+}
+
+#editor .editor-file-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#file-sidebar-toggle {
+    min-height: 44px;
+    flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #editor .file-sidebar,
+    #file-sidebar-backdrop {
+        transition: none;
+    }
+}
+
+
+/* LOKA TREE VISUAL REFINEMENT */
+#editor .file-tree {
+    padding: 8px 10px;
+    overflow-y: auto;
+}
+
+#editor .file-tree-node {
+    width: 100%;
+    min-width: 0;
+}
+
+#editor .file-tree-item {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    min-height: 44px;
+    padding: 7px 10px;
+    margin: 1px 0;
+    gap: 11px;
+    color: #E8E1D5;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    text-align: right;
+    font-size: 13px;
+    font-weight: 400;
+    cursor: pointer;
+    transition: background 0.18s ease, color 0.18s ease;
+}
+
+#editor .file-tree-item:hover,
+#editor .file-tree-item:focus-visible {
+    background: rgba(201, 164, 92, 0.08);
+    border-color: transparent;
+    color: #FFFFFF;
+    outline: none;
+}
+
+#editor .file-tree-item:active {
+    background: rgba(167, 139, 250, 0.13);
+}
+
+#editor .file-tree-icon {
+    position: relative;
+    display: inline-flex;
+    flex: 0 0 20px;
+    width: 20px;
+    height: 20px;
+    align-items: center;
+    justify-content: center;
+    color: #C9A45C;
+}
+
+#editor .folder-icon::before {
+    content: "";
+    position: absolute;
+    width: 16px;
+    height: 11px;
+    top: 6px;
+    border: 1.6px solid currentColor;
+    border-radius: 2px 3px 3px 3px;
+    background: rgba(201, 164, 92, 0.10);
+}
+
+#editor .folder-icon::after {
+    content: "";
+    position: absolute;
+    width: 8px;
+    height: 4px;
+    top: 3px;
+    right: 2px;
+    border: 1.5px solid currentColor;
+    border-bottom: 0;
+    border-radius: 2px 2px 0 0;
+}
+
+#editor .file-icon::before {
+    content: "";
+    position: absolute;
+    width: 12px;
+    height: 16px;
+    border: 1.5px solid currentColor;
+    border-radius: 2px;
+    background:
+        linear-gradient(
+            to bottom,
+            transparent 0 7px,
+            rgba(201, 164, 92, 0.55) 7px 8px,
+            transparent 8px 11px,
+            rgba(201, 164, 92, 0.55) 11px 12px,
+            transparent 12px
+        );
+}
+
+#editor .file-tree-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: right;
+}
+
+#editor .file-tree-children {
+    margin-right: 15px;
+    padding-right: 9px;
+    border-right: 1px solid rgba(201, 164, 92, 0.22);
+}
+
+#editor .file-tree-children[hidden] {
+    display: none;
+}
+
+#editor .file-tree-children > .file-tree-node {
+    position: relative;
+}
+
+#editor .file-tree-children > .file-tree-node::before {
+    content: "";
+    position: absolute;
+    top: 22px;
+    right: -9px;
+    width: 7px;
+    border-top: 1px solid rgba(201, 164, 92, 0.22);
+}
+
+#editor .file-tree-item[aria-expanded="true"] {
+    color: #E7C98B;
+}
+
+#editor #file-tree-refresh {
+    min-width: 44px;
+    min-height: 44px;
+}
+
+/* LOKA PERMANENT RIGHT SIDEBAR */
+#editor .editor-workspace {
+    display: flex;
+    flex-direction: row;
+    width: 100%;
+    min-width: 0;
+    height: 100%;
+}
+
+#editor .file-sidebar {
+    position: relative;
+    top: auto;
+    right: auto;
+    bottom: auto;
+    left: auto;
+    z-index: 1;
+    flex: 0 0 clamp(125px, 30vw, 220px);
+    width: clamp(125px, 30vw, 220px);
+    min-width: 125px;
+    max-width: 220px;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    border-radius: 0;
+    transform: none;
+    overflow-y: auto;
+    box-shadow: none;
+    transition: none;
+}
+
+#editor .editor-container {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
+    max-width: none;
+    margin: 0;
+}
+
+#file-sidebar-backdrop {
+    display: none !important;
+}
+
+#file-sidebar-toggle {
+    display: none !important;
+}
+
+@media (max-width: 420px) {
+    #editor .file-sidebar {
+        flex-basis: 125px;
+        width: 125px;
+        min-width: 125px;
+    }
+}
+
+
+/* LOKA EDGE-TO-EDGE CODE EDITOR */
+#editor {
+    min-height: 0;
+    height: 100%;
+}
+
+#editor .editor-workspace {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 0;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+}
+
+#editor .editor-container {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
+    height: 100%;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: #0B0B10;
+}
+
+#editor .editor-toolbar {
+    flex: 0 0 auto;
+    border-radius: 0;
+}
+
+#editor .editor-body {
+    display: flex;
+    flex: 1 1 0;
+    width: 100%;
+    min-width: 0;
+    min-height: 0;
+    height: 0;
+    gap: 0;
+    overflow: hidden;
+    background: #0B0B10;
+}
+
+#editor .editor-gutter {
+    flex: 0 0 34px;
+    width: 34px;
+    min-width: 34px;
+    height: 100%;
+    box-sizing: border-box;
+    padding: 12px 6px 12px 2px;
+    margin: 0;
+    overflow: hidden;
+    border: 0;
+    border-right: 1px solid rgba(201, 164, 92, 0.28);
+    border-radius: 0;
+    background: #101018;
+    color: #9995A3;
+    text-align: right;
+    font-family: var(--font-code);
+    font-size: 12px;
+    line-height: 1.7;
+    white-space: pre;
+}
+
+#editor .editor-input {
+    display: block;
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 12px 10px;
+    border: 0;
+    border-radius: 0;
+    outline: none;
+    resize: none;
+    overflow: auto;
+    background: transparent;
+    color: #E8E1D5;
+    font-family: var(--font-code);
+    font-size: 13px;
+    line-height: 1.7;
+    direction: ltr;
+    text-align: left;
+    white-space: pre;
+    tab-size: 4;
+}
+
+#editor .editor-panel {
+    flex: 0 0 auto;
+    margin: 0;
+    border-radius: 0;
+}
+
+@media (max-width: 600px) {
+    #editor .editor-gutter {
+        flex-basis: 30px;
+        width: 30px;
+        min-width: 30px;
+    }
+
+    #editor .editor-input {
+        padding: 12px 8px;
+    }
+}
+
+
+/* LOKA MAXIMUM EDITOR SPACE */
+#editor .editor-container {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+#editor .editor-toolbar {
+    flex: 0 0 38px;
+    min-height: 38px;
+    height: 38px;
+    padding: 3px 7px;
+    gap: 6px;
+    border-radius: 0;
+}
+
+#editor .editor-toolbar button {
+    min-height: 30px;
+    height: 30px;
+    padding: 3px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+}
+
+#editor .editor-file-name {
+    min-width: 0;
+    flex: 1 1 auto;
+    font-size: 12px;
+    line-height: 1.3;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#editor .editor-body {
+    display: flex;
+    flex: 1 1 0;
+    min-height: 0;
+    height: 0;
+    overflow: hidden;
+}
+
+#editor .editor-input {
+    flex: 1 1 0;
+    min-height: 0;
+    height: 100%;
+}
+
+#editor .editor-panel {
+    display: none !important;
+}
+
+#editor .editor-workspace {
+    flex: 1 1 0;
+    min-height: 0;
+    height: 100%;
+    gap: 0;
+}
