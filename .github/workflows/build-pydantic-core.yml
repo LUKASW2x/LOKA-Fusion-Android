@@ -45,6 +45,7 @@ jobs:
         run: |
           python -m cibuildwheel \
             --only cp314-android_arm64_v8a \
+              --build-verbosity 1 \
             --output-dir dist \
             pydantic-source/pydantic-core
 
