@@ -12,6 +12,7 @@ jobs:
 
     env:
       ANDROID_API_LEVEL: "24"
+      CIBW_BUILD_VERBOSITY: "1"
       MATURIN_PEP517_ARGS: "--target aarch64-linux-android"
 
     steps:
@@ -46,7 +47,6 @@ jobs:
         run: |
           python -m cibuildwheel \
             --only cp314-android_arm64_v8a \
-              --build-verbosity 1 \
             --output-dir dist \
             pydantic-source/pydantic-core
 
