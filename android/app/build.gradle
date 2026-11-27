@@ -32,5 +32,10 @@ android {
 chaquopy {
     defaultConfig {
         version = '3.14'
+        pip {
+            install "fastapi==0.165.0"
+            install "uvicorn==0.54.0"
+            install "pydantic==2.14.4"
+        }
     }
 }

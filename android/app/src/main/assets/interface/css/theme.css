@@ -1,0 +1,163 @@
+/* LOKA Fusion — Design Tokens */
+
+:root {
+    color-scheme: dark;
+
+    /* Core colors */
+    --color-obsidian: #0B0B10;
+    --color-carbon: #17171F;
+    --color-gold: #C9A45C;
+    --color-violet: #A78BFA;
+    --color-ivory: #E8E1D5;
+    --color-muted: #9995A3;
+
+    /* Interface colors */
+    --color-background: var(--color-obsidian);
+    --color-surface: var(--color-carbon);
+    --color-text: var(--color-ivory);
+    --color-text-muted: var(--color-muted);
+    --color-accent: var(--color-gold);
+    --color-secondary: var(--color-violet);
+    --color-border: rgba(201, 164, 92, 0.18);
+
+    /* Typography */
+    --font-ui: Inter, "Noto Sans Arabic", Arial, sans-serif;
+    --font-code: "JetBrains Mono", Consolas, monospace;
+
+    /* Shape and spacing */
+    --radius-small: 8px;
+    --radius-medium: 14px;
+    --radius-large: 22px;
+
+    --space-1: 4px;
+    --space-2: 8px;
+    --space-3: 12px;
+    --space-4: 16px;
+    --space-5: 24px;
+    --space-6: 32px;
+
+    /* Motion */
+    --transition-fast: 160ms ease;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+html {
+    min-width: 320px;
+    min-height: 100%;
+    background: var(--color-background);
+}
+
+body {
+    margin: 0;
+    min-width: 320px;
+    min-height: 100vh;
+    background: var(--color-background);
+    color: var(--color-text);
+    font-family: var(--font-ui);
+    -webkit-font-smoothing: antialiased;
+}
+
+button {
+    font: inherit;
+}
+
+/* LOKA FUSION PREMIUM VISUAL LAYER */
+
+:root {
+    --gold-soft: rgba(201, 164, 92, 0.12);
+    --gold-glow: rgba(201, 164, 92, 0.20);
+    --violet-soft: rgba(167, 139, 250, 0.10);
+    --violet-glow: rgba(167, 139, 250, 0.20);
+    --surface-glass: rgba(23, 23, 31, 0.88);
+    --surface-raised: #1D1B26;
+    --shadow-luxury:
+        0 12px 32px rgba(0, 0, 0, 0.32),
+        0 0 24px rgba(167, 139, 250, 0.035);
+    --border-luxury: rgba(201, 164, 92, 0.22);
+}
+
+html {
+    scroll-behavior: smooth;
+    scrollbar-color: var(--color-gold) var(--color-obsidian);
+}
+
+body {
+    background-color: var(--color-obsidian);
+    background-image:
+        radial-gradient(
+            ellipse at 12% 0%,
+            rgba(167, 139, 250, 0.085),
+            transparent 38%
+        ),
+        radial-gradient(
+            ellipse at 92% 18%,
+            rgba(201, 164, 92, 0.065),
+            transparent 34%
+        ),
+        linear-gradient(
+            180deg,
+            #0B0B10 0%,
+            #101017 48%,
+            #0B0B10 100%
+        );
+    background-attachment: fixed;
+}
+
+::selection {
+    color: var(--color-obsidian);
+    background: var(--color-gold);
+}
+
+:focus-visible {
+    outline: 2px solid var(--color-gold);
+    outline-offset: 3px;
+}
+
+button {
+    transition:
+        color var(--transition-fast),
+        background var(--transition-fast),
+        border-color var(--transition-fast),
+        box-shadow var(--transition-fast),
+        transform var(--transition-fast);
+    -webkit-tap-highlight-color: transparent;
+}
+
+button:active {
+    transform: scale(0.97);
+}
+
+button:disabled {
+    cursor: not-allowed;
+}
+
+::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+::-webkit-scrollbar-track {
+    background: var(--color-obsidian);
+}
+
+::-webkit-scrollbar-thumb {
+    background: rgba(201, 164, 92, 0.38);
+    border-radius: 20px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+    background: var(--color-gold);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+    }
+}
