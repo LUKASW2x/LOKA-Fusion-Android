@@ -44,7 +44,6 @@ jobs:
       - name: Build Android ARM64 wheel
         run: |
           python -m cibuildwheel \
-            --platform android \
             --only cp314-android_arm64_v8a \
             --output-dir dist \
             pydantic-source/pydantic-core
