@@ -759,6 +759,95 @@ const pythonOutputScreen = document.getElementById("editor");
 const fileSidebarToggle = document.getElementById("file-sidebar-toggle");
 const fileSidebarBackdrop = document.getElementById("file-sidebar-backdrop");
 
+const fileSidebar = document.getElementById("editor-file-sidebar");
+
+if (fileSidebar) {
+    const fileSidebarResizeHandle = document.createElement("div");
+    fileSidebarResizeHandle.className = "file-sidebar-resize-handle";
+    fileSidebarResizeHandle.setAttribute("role", "separator");
+    fileSidebarResizeHandle.setAttribute("aria-orientation", "vertical");
+    fileSidebarResizeHandle.setAttribute("aria-label", "اسحب لتغيير عرض درج الملفات");
+    fileSidebarResizeHandle.setAttribute("tabindex", "0");
+
+    fileSidebar.appendChild(fileSidebarResizeHandle);
+
+    let resizeStartX = 0;
+    let resizeStartWidth = 0;
+
+    fileSidebarResizeHandle.addEventListener("pointerdown", (event) => {
+        if (!event.isPrimary) return;
+
+        event.preventDefault();
+        resizeStartX = event.clientX;
+        resizeStartWidth = fileSidebar.getBoundingClientRect().width;
+
+        fileSidebarResizeHandle.setPointerCapture(event.pointerId);
+    });
+
+    fileSidebarResizeHandle.addEventListener("pointermove", (event) => {
+        if (!fileSidebarResizeHandle.hasPointerCapture(event.pointerId)) {
+            return;
+        }
+
+        const movement = resizeStartX - event.clientX;
+        const minimumWidth = 150;
+        const maximumWidth = Math.max(
+            minimumWidth,
+            Math.min(Math.round(window.innerWidth * 0.75), 520)
+        );
+
+        const newWidth = Math.max(
+            minimumWidth,
+            Math.min(maximumWidth, Math.round(resizeStartWidth + movement))
+        );
+
+        fileSidebar.style.width = newWidth + "px";
+        fileSidebar.style.flexBasis = newWidth + "px";
+        fileSidebar.style.maxWidth = newWidth + "px";
+    });
+
+    function finishFileSidebarResize(event) {
+        if (fileSidebarResizeHandle.hasPointerCapture(event.pointerId)) {
+            fileSidebarResizeHandle.releasePointerCapture(event.pointerId);
+        }
+    }
+
+    fileSidebarResizeHandle.addEventListener(
+        "pointerup",
+        finishFileSidebarResize
+    );
+
+    fileSidebarResizeHandle.addEventListener(
+        "pointercancel",
+        finishFileSidebarResize
+    );
+
+    fileSidebarResizeHandle.addEventListener("keydown", (event) => {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") {
+            return;
+        }
+
+        event.preventDefault();
+
+        const currentWidth = fileSidebar.getBoundingClientRect().width;
+        const change = event.key === "ArrowLeft" ? 20 : -20;
+        const maximumWidth = Math.max(
+            150,
+            Math.min(Math.round(window.innerWidth * 0.75), 520)
+        );
+
+        const newWidth = Math.max(
+            150,
+            Math.min(maximumWidth, currentWidth + change)
+        );
+
+        fileSidebar.style.width = newWidth + "px";
+        fileSidebar.style.flexBasis = newWidth + "px";
+        fileSidebar.style.maxWidth = newWidth + "px";
+    });
+}
+
+
 function closeFileDrawer() {
     pythonOutputScreen?.classList.remove("file-drawer-open");
 }

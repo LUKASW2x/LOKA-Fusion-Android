@@ -1014,3 +1014,45 @@
     width: 30px;
     opacity: 1;
 }
+
+
+/* LOKA Fusion - Resizable File Sidebar */
+
+#editor .file-sidebar-resize-handle {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 1004;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 14px;
+    cursor: ew-resize;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+#editor .file-sidebar-resize-handle::after {
+    content: "";
+    display: block;
+    width: 3px;
+    height: 44px;
+    border-radius: 8px;
+    background: #D8BD82;
+    opacity: 0.8;
+    transition: height 0.15s ease, opacity 0.15s ease;
+}
+
+#editor .file-sidebar-resize-handle:active::after,
+#editor .file-sidebar-resize-handle:focus-visible::after {
+    height: 64px;
+    opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #editor .file-sidebar-resize-handle::after {
+        transition: none;
+    }
+}
