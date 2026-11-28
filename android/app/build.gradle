@@ -35,7 +35,7 @@ chaquopy {
         pip {
             install "fastapi==0.165.0"
             install "uvicorn==0.54.0"
-            options("--find-links", "android/app/libs")
+            options("--find-links", "${project.projectDir}/libs")
             install "pydantic==2.14.4"
             install "pydantic-core==2.50.5"
         }
