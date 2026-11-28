@@ -1,258 +1,177 @@
-/* LOKA Fusion — Editor Interface Integration */
-
-(() => {
+(function () {
     "use strict";
 
     class LokaEditor {
         constructor(api) {
-            if (!api) {
-                throw new Error("LokaAPI is required");
-            }
-
-            this.api = api;
-            this.state = null;
+            this.api = api || null;
             this.input = null;
             this.statusElement = null;
+            this.gutterElement = null;
+            this.backendConnected = false;
             this.syncing = false;
+            this.state = {
+                text: "",
+                cursor: 0,
+                status: null
+            };
+            this.savedText = "";
         }
 
         attach(input, statusElement = null, gutterElement = null) {
-            if (!input) {
-                throw new Error("Editor input element is required");
-            }
-
             this.input = input;
             this.statusElement = statusElement;
             this.gutterElement = gutterElement;
 
-            if (this.gutterElement) {
-                input.addEventListener("scroll", () => {
-                    this.gutterElement.scrollTop = input.scrollTop;
-                });
-            }
+            if (!input) return;
 
-            input.addEventListener("input", () => {
+            this.state.text = input.value || "";
+            this.state.cursor = input.selectionStart || 0;
+            this.savedText = this.state.text;
+
+            input.addEventListener("input", () => this.handleInput());
+
+            input.addEventListener("scroll", () => {
                 this.renderLineNumbers();
-                this.renderStatus(this.state?.status);
-                this.handleInput().catch(error => this.showError(error));
             });
 
-            for (const eventName of ["keyup", "click", "select"]) {
+            ["keyup", "click", "select"].forEach(eventName => {
                 input.addEventListener(eventName, () => {
-                    this.renderStatus(this.state?.status);
+                    this.state.cursor = input.selectionStart || 0;
+                    this.renderStatus();
                 });
-            }
+            });
 
             input.addEventListener("keydown", event => {
-                this.handleKeydown(event).catch(error => this.showError(error));
+                this.handleKeydown(event);
             });
+
+            this.renderLineNumbers();
+            this.renderStatus();
         }
 
         async refresh() {
-            const state = await this.api.getEditorState();
-            this.applyState(state);
-            return state;
+            if (!this.api ||
+                typeof this.api.getEditorState !== "function") {
+                return this.state;
+            }
+
+            const result = await this.api.getEditorState();
+            this.applyState(result);
+            return result;
         }
 
         applyState(state) {
-            this.state = state;
+            if (!state || typeof state !== "object") return;
 
-            if (this.input && this.input.value !== state.text) {
-                const previousStart = this.input.selectionStart;
-                const previousEnd = this.input.selectionEnd;
+            const text = typeof state.text === "string"
+                ? state.text
+                : (this.input ? this.input.value : this.state.text);
 
+            const cursor = Number.isFinite(state.cursor)
+                ? Math.max(0, Math.min(state.cursor, text.length))
+                : text.length;
+
+            this.state = {
+                ...this.state,
+                ...state,
+                text,
+                cursor
+            };
+
+            if (this.input) {
                 this.syncing = true;
-                this.input.value = state.text;
-
-                const position = Math.min(
-                    Number(state.cursor) || 0,
-                    this.input.value.length
-                );
-
-                this.input.setSelectionRange(position, position);
+                this.input.value = text;
+                this.input.setSelectionRange(cursor, cursor);
                 this.syncing = false;
-
-                if (previousStart === previousEnd) {
-                    this.input.setSelectionRange(position, position);
-                }
             }
 
+            this.savedText = text;
             this.renderLineNumbers();
             this.renderStatus(state.status);
         }
 
-        renderLineNumbers() {
-            if (!this.gutterElement || !this.input) {
-                return;
-            }
+        handleInput() {
+            if (!this.input || this.syncing) return;
 
-            const lineCount = this.input.value.split("\n").length;
+            this.state.text = this.input.value;
+            this.state.cursor = this.input.selectionStart || 0;
+
+            this.renderLineNumbers();
+            this.renderStatus();
+        }
+
+        handleKeydown(event) {
+            if (!this.input || event.key !== "Tab") return;
+
+            event.preventDefault();
+
+            const start = this.input.selectionStart;
+            const end = this.input.selectionEnd;
+
+            this.input.setRangeText("    ", start, end, "end");
+            this.input.dispatchEvent(
+                new Event("input", { bubbles: true })
+            );
+        }
+
+        insertText(value) {
+            if (!this.input || typeof value !== "string") return false;
+
+            const start = this.input.selectionStart;
+            const end = this.input.selectionEnd;
+
+            this.input.setRangeText(value, start, end, "end");
+            this.input.dispatchEvent(
+                new Event("input", { bubbles: true })
+            );
+            return true;
+        }
+
+        renderLineNumbers() {
+            if (!this.input || !this.gutterElement) return;
+
+            const count = this.input.value.split("\n").length;
             this.gutterElement.textContent = Array.from(
-                { length: lineCount },
+                { length: count },
                 (_, index) => index + 1
             ).join("\n");
-            this.gutterElement.scrollTop = this.input.scrollTop;
         }
 
-        renderStatus(status = {}) {
-            if (!this.statusElement) {
-                return;
-            }
+        renderStatus(status = null) {
+            if (!this.input || !this.statusElement) return;
 
-            const language = document.documentElement.lang || "ar";
-            const arabic = language === "ar";
+            const text = this.input.value;
+            const cursor = this.input.selectionStart || 0;
+            const before = text.slice(0, cursor);
+            const lines = text.split("\n");
+            const line = before.split("\n").length;
+            const column = before.length - before.lastIndexOf("\n");
+            const dirty = text !== this.savedText;
 
-            const dirty = status.is_dirty
-                ? (arabic ? "● تم التعديل" : "● Modified")
-                : (arabic ? "محفوظ" : "Saved");
+            this.state.text = text;
+            this.state.cursor = cursor;
 
-            const connection = this.backendConnected === true
-                ? (arabic ? "الخادم متصل" : "Backend connected")
-                : this.backendConnected === false
-                    ? (arabic ? "الخادم غير متصل" : "Backend unavailable")
-                    : "";
-
-            const lines = arabic
-                ? `الأسطر: ${status.line_count ?? 1}`
-                : `Lines: ${status.line_count ?? 1}`;
-
-            let line = 1;
-            let column = 1;
-
-            if (this.input) {
-                const position = this.input.selectionStart ?? 0;
-                const before = this.input.value.slice(0, position);
-                const lastNewline = before.lastIndexOf("\n");
-
-                line = 1 + (before.match(/\n/g) || []).length;
-                column = before.length - lastNewline;
-            }
-
-            const cursor = arabic
-                ? `السطر: ${line} | العمود: ${column}`
-                : `Ln: ${line}, Col: ${column}`;
+            const connection = this.backendConnected
+                ? "Backend connected"
+                : "Local editing";
 
             this.statusElement.textContent =
-                [connection, dirty, lines, cursor]
-                    .filter(Boolean)
-                    .join(" | ");
+                `${connection} · ${dirty ? "Modified" : "Saved"} · ` +
+                `Line ${line}, Column ${column} · ${lines.length} lines`;
         }
 
-        async handleInput() {
-            if (this.syncing || !this.input) {
-                return;
-            }
-
-            const value = this.input.value;
-            const current = this.state?.text ?? "";
-
-            let prefix = 0;
-
-            while (
-                prefix < current.length &&
-                prefix < value.length &&
-                current[prefix] === value[prefix]
-            ) {
-                prefix++;
-            }
-
-            let suffix = 0;
-
-            while (
-                suffix < current.length - prefix &&
-                suffix < value.length - prefix &&
-                current[current.length - 1 - suffix] ===
-                    value[value.length - 1 - suffix]
-            ) {
-                suffix++;
-            }
-
-            const removedLength = current.length - prefix - suffix;
-            const inserted = value.slice(prefix, value.length - suffix);
-
-            if (removedLength > 0) {
-                const moveResult = await this.api.move("file_start");
-                this.state = moveResult;
-
-                for (let i = 0; i < prefix; i++) {
-                    await this.api.move("right");
-                }
-
-                for (let i = 0; i < removedLength; i++) {
-                    await this.api.deleteForward();
-                }
-            } else {
-                const moveResult = await this.api.move("file_start");
-                this.state = moveResult;
-
-                for (let i = 0; i < prefix; i++) {
-                    await this.api.move("right");
-                }
-            }
-
-            if (inserted) {
-                await this.api.insertText(inserted);
-            }
-
-            await this.refresh();
-
-            if (this.input) {
-                const position = Math.min(
-                    prefix + inserted.length,
-                    this.input.value.length
-                );
-
-                this.input.setSelectionRange(position, position);
-            }
-        }
-
-        async handleKeydown(event) {
-            if (!this.input) {
-                return;
-            }
-
-            const commands = {
-                Backspace: "backspace",
-                Delete: "delete_forward",
-                ArrowLeft: "left",
-                ArrowRight: "right",
-                ArrowUp: "up",
-                ArrowDown: "down",
-                Home: "home",
-                End: "end"
-            };
-
-            if (event.key === "Enter") {
-                event.preventDefault();
-                this.applyState(await this.api.newline());
-                return;
-            }
-
-            if (event.key === "Tab") {
-                event.preventDefault();
-                this.applyState(await this.api.insertText("    "));
-                return;
-            }
-
-            const command = commands[event.key];
-
-            if (command) {
-                event.preventDefault();
-
-                const result = command === "backspace"
-                    ? await this.api.backspace()
-                    : command === "delete_forward"
-                        ? await this.api.deleteForward()
-                        : await this.api.move(command);
-
-                this.applyState(result);
-            }
+        markSaved() {
+            if (!this.input) return;
+            this.savedText = this.input.value;
+            this.renderStatus();
         }
 
         showError(error) {
             if (this.statusElement) {
                 this.statusElement.textContent =
-                    `Error: ${error.message}`;
+                    "Error: " + (error && error.message
+                        ? error.message
+                        : String(error));
             }
         }
     }
