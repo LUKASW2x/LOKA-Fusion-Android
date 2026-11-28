@@ -1,5 +1,5 @@
  
-name: Build pydantic-core Android Wheel
+name: Build pydantic-core Android ARM64 Wheel
 
 on:
   workflow_dispatch:
@@ -13,9 +13,8 @@ jobs:
 
     env:
       ANDROID_API_LEVEL: "24"
-      CIBW_BUILD_FRONTEND: "build"
-      CIBW_BUILD_VERBOSITY: "1"
-      MATURIN_PEP517_ARGS: "--target aarch64-linux-android"
+      PYO3_CROSS: "1"
+      PYO3_CROSS_PYTHON_VERSION: "3.14"
 
     steps:
       - name: Checkout project
@@ -28,37 +27,90 @@ jobs:
           ref: core-v2.50.5
           path: pydantic-source
 
-      - name: Setup Java 17
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: "17"
-
       - name: Setup Python 3.14
         uses: actions/setup-python@v6
         with:
           python-version: "3.14"
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v4
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
 
-      - name: Install Android platform
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Setup Android NDK
+        uses: nttld/setup-ndk@v1
+        id: ndk
+        with:
+          ndk-version: r26d
 
-      - name: Install cibuildwheel
-        run: python -m pip install cibuildwheel==3.3.1
+      - name: Install Maturin
+        run: python -m pip install maturin==1.16.0
+
+      - name: Download Android Python 3.14.2
+        run: |
+          mkdir -p "$RUNNER_TEMP/android-python"
+
+          curl -fL --retry 3 \
+            https://www.python.org/ftp/python/3.14.2/python-3.14.2-aarch64-linux-android.tar.gz \
+            -o "$RUNNER_TEMP/python-android.tar.gz"
+
+          tar -xzf "$RUNNER_TEMP/python-android.tar.gz" \
+            -C "$RUNNER_TEMP/android-python"
+
+      - name: Configure Android cross compilation
+        env:
+          NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
+        run: |
+          PYTHON_PREFIX="$RUNNER_TEMP/android-python/prefix"
+          TOOLCHAIN="$NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64"
+          SYSROOT="$TOOLCHAIN/sysroot"
+
+          CC="$TOOLCHAIN/bin/aarch64-linux-android24-clang"
+          CXX="$TOOLCHAIN/bin/aarch64-linux-android24-clang++"
+          AR="$TOOLCHAIN/bin/llvm-ar"
+
+          {
+            echo "PYO3_CROSS_LIB_DIR=$PYTHON_PREFIX/lib"
+            echo "PYO3_CROSS_PYTHON_VERSION=3.14"
+            echo "PYO3_CROSS=1"
+
+            echo "CARGO_BUILD_TARGET=aarch64-linux-android"
+            echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER=$CC"
+            echo "CARGO_TARGET_AARCH64_LINUX_ANDROID_AR=$AR"
+
+            echo "CC=$CC"
+            echo "CXX=$CXX"
+            echo "AR=$AR"
+
+            echo "CFLAGS=--sysroot=$SYSROOT"
+            echo "CXXFLAGS=--sysroot=$SYSROOT"
+            echo "LDFLAGS=--sysroot=$SYSROOT -L$PYTHON_PREFIX/lib -Wl,--no-as-needed -lpython3.14"
+
+            echo "RUSTFLAGS=-L native=$PYTHON_PREFIX/lib"
+            echo "ANDROID_API_LEVEL=24"
+          } >> "$GITHUB_ENV"
+
+      - name: Verify Android Python files
+        run: |
+          test -f "$RUNNER_TEMP/android-python/prefix/lib/libpython3.14.so"
+          test -f "$RUNNER_TEMP/android-python/prefix/lib/python3.14/_sysconfigdata__android_aarch64-linux-android.py"
+          test -f "$RUNNER_TEMP/android-python/prefix/include/python3.14/pyconfig.h"
+          echo "Android Python configuration verified."
 
       - name: Build Android ARM64 wheel
+        working-directory: pydantic-source/pydantic-core
         run: |
-          python -m cibuildwheel \
-            --only cp314-android_arm64_v8a \
-            --output-dir dist \
-            pydantic-source/pydantic-core
+          maturin build \
+            --target aarch64-linux-android \
+            --release \
+            --interpreter python3.14 \
+            --auditwheel skip \
+            --out dist
 
-      - name: Upload wheel
+      - name: Upload Android wheel
         uses: actions/upload-artifact@v4
         with:
           name: pydantic-core-2.50.5-android-arm64-py314
-          path: dist/*.whl
+          path: pydantic-source/pydantic-core/dist/*.whl
           if-no-files-found: error
           
