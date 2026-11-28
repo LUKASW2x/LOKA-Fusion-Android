@@ -254,6 +254,58 @@
     const gutter = document.getElementById("editor-gutter");
     editor.attach(input, status, gutter);
 
+    // LOKA Fusion: direct Python execution
+    const pythonRunButton = document.createElement("button");
+    pythonRunButton.id = "python-run";
+    pythonRunButton.type = "button";
+    pythonRunButton.textContent = "▶ تشغيل";
+    pythonRunButton.setAttribute("aria-label", "Run Python code");
+    editorControls.appendChild(pythonRunButton);
+
+    const editorContainer = document.querySelector("#editor .editor-container");
+    if (!editorContainer) {
+        throw new Error("Editor container is missing");
+    }
+
+    const pythonOutputPanel = document.createElement("section");
+    pythonOutputPanel.className = "python-output-panel";
+
+    const pythonOutputTitle = document.createElement("p");
+    pythonOutputTitle.className = "python-output-title";
+    pythonOutputTitle.textContent = "Python Output";
+
+    const pythonOutput = document.createElement("pre");
+    pythonOutput.id = "python-output";
+    pythonOutput.className = "python-output";
+    pythonOutput.textContent = "Ready to run Python code.";
+
+    pythonOutputPanel.append(pythonOutputTitle, pythonOutput);
+    editorContainer.appendChild(pythonOutputPanel);
+
+    pythonRunButton.addEventListener("click", () => {
+        const bridge = window.LokaAndroid;
+
+        if (!bridge || typeof bridge.runPython !== "function") {
+            pythonOutput.textContent =
+                "Error: Android Python bridge is unavailable.";
+            return;
+        }
+
+        pythonRunButton.disabled = true;
+        pythonOutput.textContent = "Running Python...";
+
+        try {
+            const result = bridge.runPython(input.value);
+            pythonOutput.textContent = String(result ?? "");
+        } catch (error) {
+            pythonOutput.textContent =
+                "Python error: " + (error.message || String(error));
+        } finally {
+            pythonRunButton.disabled = false;
+        }
+    });
+
+
     async function runAction(action, successMessage) {
         try {
             const result = await action();
