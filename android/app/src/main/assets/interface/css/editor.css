@@ -880,3 +880,137 @@
     flex: 1 1 0;
     min-height: 0;
 }
+
+/* LOKA Fusion - Python Output Bottom Panel */
+
+#editor .python-output-panel {
+    display: flex;
+    flex-direction: column;
+    flex: 0 0 auto;
+    width: 100%;
+    height: 46px;
+    max-height: 65vh;
+    min-height: 46px;
+    overflow: hidden;
+    box-sizing: border-box;
+    background: linear-gradient(145deg, #17171F, #211D2B);
+    border-top: 1px solid rgba(201, 164, 92, 0.4);
+    transition: height 0.22s ease;
+    z-index: 5;
+}
+
+#editor .python-output-panel.is-expanded {
+    height: clamp(150px, 34vh, 300px);
+}
+
+#editor .python-output-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex: 0 0 46px;
+    min-height: 46px;
+    padding: 0 12px;
+    gap: 10px;
+    box-sizing: border-box;
+}
+
+#editor .python-output-title {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #D8BD82;
+    font-size: 14px;
+    font-weight: 700;
+    text-align: right;
+    cursor: pointer;
+}
+
+#editor .python-output-title::before {
+    content: "⌃";
+    display: inline-block;
+    margin-left: 9px;
+    transition: transform 0.22s ease;
+}
+
+#editor .python-output-panel.is-collapsed .python-output-title::before {
+    transform: rotate(180deg);
+}
+
+#editor .python-output-clear {
+    min-width: 52px;
+    min-height: 32px;
+    padding: 4px 10px;
+    border: 1px solid rgba(201, 164, 92, 0.35);
+    border-radius: 8px;
+    background: rgba(201, 164, 92, 0.08);
+    color: #D8BD82;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+#editor .python-output {
+    flex: 1 1 auto;
+    min-height: 0;
+    margin: 0;
+    padding: 12px;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    direction: ltr;
+    text-align: left;
+    color: #E4E0EA;
+    background: rgba(0, 0, 0, 0.2);
+    font-family: monospace;
+    font-size: 13px;
+    line-height: 1.6;
+    box-sizing: border-box;
+}
+
+#editor .python-output-panel.is-collapsed .python-output {
+    display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #editor .python-output-panel,
+    #editor .python-output-title::before {
+        transition: none;
+    }
+}
+
+/* LOKA Fusion - Python Output Drag Handle */
+
+#editor .python-output-header {
+    position: relative;
+}
+
+#editor .python-output-drag-handle {
+    display: flex;
+    flex: 0 0 34px;
+    align-items: center;
+    justify-content: center;
+    align-self: stretch;
+    min-width: 34px;
+    margin: 0;
+    cursor: ns-resize;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+#editor .python-output-drag-handle::before {
+    content: "";
+    display: block;
+    width: 24px;
+    height: 4px;
+    border-radius: 8px;
+    background: #D8BD82;
+    opacity: 0.8;
+}
+
+#editor .python-output-drag-handle:active::before {
+    width: 30px;
+    opacity: 1;
+}

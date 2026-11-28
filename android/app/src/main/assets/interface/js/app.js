@@ -268,19 +268,129 @@
     }
 
     const pythonOutputPanel = document.createElement("section");
-    pythonOutputPanel.className = "python-output-panel";
+    pythonOutputPanel.className = "python-output-panel is-collapsed";
 
-    const pythonOutputTitle = document.createElement("p");
+    const pythonOutputHeader = document.createElement("div");
+    pythonOutputHeader.className = "python-output-header";
+
+    const pythonOutputTitle = document.createElement("button");
     pythonOutputTitle.className = "python-output-title";
-    pythonOutputTitle.textContent = "Python Output";
+    pythonOutputTitle.type = "button";
+    pythonOutputTitle.textContent = "مخرجات Python";
+    pythonOutputTitle.setAttribute("aria-expanded", "false");
+
+    const pythonOutputClear = document.createElement("button");
+    pythonOutputClear.className = "python-output-clear";
+    pythonOutputClear.type = "button";
+    pythonOutputClear.textContent = "مسح";
+    pythonOutputClear.setAttribute("aria-label", "مسح نتائج Python");
+
+    const pythonOutputDragHandle = document.createElement("div");
+    pythonOutputDragHandle.className = "python-output-drag-handle";
+    pythonOutputDragHandle.setAttribute("role", "separator");
+    pythonOutputDragHandle.setAttribute("aria-label", "اسحب لتغيير ارتفاع لوحة النتائج");
+
+    pythonOutputHeader.append(
+        pythonOutputDragHandle,
+        pythonOutputTitle,
+        pythonOutputClear
+    );
 
     const pythonOutput = document.createElement("pre");
     pythonOutput.id = "python-output";
     pythonOutput.className = "python-output";
     pythonOutput.textContent = "Ready to run Python code.";
 
-    pythonOutputPanel.append(pythonOutputTitle, pythonOutput);
-    editorContainer.appendChild(pythonOutputPanel);
+    pythonOutputPanel.append(pythonOutputHeader, pythonOutput);
+
+    const pythonOutputPanelScreen = document.getElementById("editor");
+    if (!pythonOutputPanelScreen) {
+        throw new Error("Editor screen is missing");
+    }
+    pythonOutputPanelScreen.appendChild(pythonOutputPanel);
+
+    pythonOutputTitle.addEventListener("click", () => {
+        const expanded = !pythonOutputPanel.classList.contains("is-expanded");
+
+        pythonOutputPanel.style.height = "";
+        pythonOutputPanel.classList.toggle("is-expanded", expanded);
+        pythonOutputPanel.classList.toggle("is-collapsed", !expanded);
+        pythonOutputTitle.setAttribute("aria-expanded", String(expanded));
+    });
+
+    pythonOutputClear.addEventListener("click", () => {
+        pythonOutput.textContent = "لا توجد نتائج بعد.";
+    });
+
+    let pythonOutputDragStartY = 0;
+    let pythonOutputDragStartHeight = 0;
+
+    pythonOutputDragHandle.addEventListener("pointerdown", (event) => {
+        event.preventDefault();
+
+        pythonOutputDragStartY = event.clientY;
+        pythonOutputDragStartHeight =
+            pythonOutputPanel.getBoundingClientRect().height;
+
+        pythonOutputPanel.style.transition = "none";
+        pythonOutputDragHandle.setPointerCapture(event.pointerId);
+    });
+
+    pythonOutputDragHandle.addEventListener("pointermove", (event) => {
+        if (!pythonOutputDragHandle.hasPointerCapture(event.pointerId)) {
+            return;
+        }
+
+        const movement = pythonOutputDragStartY - event.clientY;
+        const maximumHeight = Math.min(
+            Math.round(window.innerHeight * 0.65),
+            520
+        );
+
+        const newHeight = Math.max(
+            46,
+            Math.min(maximumHeight, pythonOutputDragStartHeight + movement)
+        );
+
+        pythonOutputPanel.style.height = newHeight + "px";
+
+        const expanded = newHeight > 70;
+        pythonOutputPanel.classList.toggle("is-expanded", expanded);
+        pythonOutputPanel.classList.toggle("is-collapsed", !expanded);
+        pythonOutputTitle.setAttribute("aria-expanded", String(expanded));
+    });
+
+    function finishPythonOutputDrag(event) {
+        if (!pythonOutputDragHandle.hasPointerCapture(event.pointerId)) {
+            return;
+        }
+
+        pythonOutputDragHandle.releasePointerCapture(event.pointerId);
+        pythonOutputPanel.style.transition = "";
+
+        const currentHeight =
+            pythonOutputPanel.getBoundingClientRect().height;
+
+        if (currentHeight <= 70) {
+            pythonOutputPanel.style.height = "46px";
+            pythonOutputPanel.classList.remove("is-expanded");
+            pythonOutputPanel.classList.add("is-collapsed");
+            pythonOutputTitle.setAttribute("aria-expanded", "false");
+        } else {
+            pythonOutputPanel.classList.add("is-expanded");
+            pythonOutputPanel.classList.remove("is-collapsed");
+            pythonOutputTitle.setAttribute("aria-expanded", "true");
+        }
+    }
+
+    pythonOutputDragHandle.addEventListener(
+        "pointerup",
+        finishPythonOutputDrag
+    );
+    pythonOutputDragHandle.addEventListener(
+        "pointercancel",
+        finishPythonOutputDrag
+    );
 
     pythonRunButton.addEventListener("click", () => {
         const bridge = window.LokaAndroid;
@@ -645,16 +755,16 @@ if (fileTreeRefresh) {
 
 
 /* LOKA FILE DRAWER CONTROLS */
-const editorScreen = document.getElementById("editor");
+const pythonOutputScreen = document.getElementById("editor");
 const fileSidebarToggle = document.getElementById("file-sidebar-toggle");
 const fileSidebarBackdrop = document.getElementById("file-sidebar-backdrop");
 
 function closeFileDrawer() {
-    editorScreen?.classList.remove("file-drawer-open");
+    pythonOutputScreen?.classList.remove("file-drawer-open");
 }
 
 fileSidebarToggle?.addEventListener("click", () => {
-    editorScreen?.classList.toggle("file-drawer-open");
+    pythonOutputScreen?.classList.toggle("file-drawer-open");
 });
 
 fileSidebarBackdrop?.addEventListener("click", closeFileDrawer);
