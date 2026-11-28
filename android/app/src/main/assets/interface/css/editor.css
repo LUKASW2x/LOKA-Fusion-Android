@@ -1016,18 +1016,32 @@
 }
 
 
-/* LOKA Fusion - Resizable File Sidebar */
+/* LOKA Fusion - Collapsible File Sidebar */
+
+#editor .editor-workspace {
+    position: relative;
+}
+
+#editor .editor-workspace.file-sidebar-collapsed > #editor-file-sidebar {
+    flex: 0 0 0 !important;
+    width: 0 !important;
+    min-width: 0 !important;
+    max-width: 0 !important;
+    border-width: 0 !important;
+    overflow: hidden !important;
+}
 
 #editor .file-sidebar-resize-handle {
     position: absolute;
     top: 0;
+    right: 0;
     bottom: 0;
-    left: 0;
     z-index: 1004;
     display: flex;
     align-items: center;
     justify-content: center;
     width: 14px;
+    transform: translateX(50%);
     cursor: ew-resize;
     touch-action: none;
     user-select: none;

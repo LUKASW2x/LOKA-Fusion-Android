@@ -760,8 +760,9 @@ const fileSidebarToggle = document.getElementById("file-sidebar-toggle");
 const fileSidebarBackdrop = document.getElementById("file-sidebar-backdrop");
 
 const fileSidebar = document.getElementById("editor-file-sidebar");
+const fileWorkspace = fileSidebar?.parentElement;
 
-if (fileSidebar) {
+if (fileSidebar && fileWorkspace) {
     const fileSidebarResizeHandle = document.createElement("div");
     fileSidebarResizeHandle.className = "file-sidebar-resize-handle";
     fileSidebarResizeHandle.setAttribute("role", "separator");
@@ -769,10 +770,42 @@ if (fileSidebar) {
     fileSidebarResizeHandle.setAttribute("aria-label", "اسحب لتغيير عرض درج الملفات");
     fileSidebarResizeHandle.setAttribute("tabindex", "0");
 
-    fileSidebar.appendChild(fileSidebarResizeHandle);
+    fileWorkspace.appendChild(fileSidebarResizeHandle);
 
     let resizeStartX = 0;
     let resizeStartWidth = 0;
+
+    function applyFileSidebarWidth(width) {
+        const maximumWidth = Math.max(
+            0,
+            Math.min(Math.round(window.innerWidth * 0.75), 520)
+        );
+
+        const newWidth = Math.max(
+            0,
+            Math.min(maximumWidth, Math.round(width))
+        );
+
+        fileSidebar.style.width = newWidth + "px";
+        fileSidebar.style.flexBasis = newWidth + "px";
+        fileSidebar.style.minWidth = "0";
+        fileSidebar.style.maxWidth = newWidth + "px";
+
+        fileWorkspace.classList.toggle(
+            "file-sidebar-collapsed",
+            newWidth === 0
+        );
+
+        fileSidebarResizeHandle.style.right = newWidth + "px";
+        fileSidebarResizeHandle.setAttribute(
+            "aria-valuenow",
+            String(newWidth)
+        );
+
+        return newWidth;
+    }
+
+    applyFileSidebarWidth(fileSidebar.getBoundingClientRect().width);
 
     fileSidebarResizeHandle.addEventListener("pointerdown", (event) => {
         if (!event.isPrimary) return;
@@ -780,7 +813,6 @@ if (fileSidebar) {
         event.preventDefault();
         resizeStartX = event.clientX;
         resizeStartWidth = fileSidebar.getBoundingClientRect().width;
-
         fileSidebarResizeHandle.setPointerCapture(event.pointerId);
     });
 
@@ -790,20 +822,7 @@ if (fileSidebar) {
         }
 
         const movement = resizeStartX - event.clientX;
-        const minimumWidth = 150;
-        const maximumWidth = Math.max(
-            minimumWidth,
-            Math.min(Math.round(window.innerWidth * 0.75), 520)
-        );
-
-        const newWidth = Math.max(
-            minimumWidth,
-            Math.min(maximumWidth, Math.round(resizeStartWidth + movement))
-        );
-
-        fileSidebar.style.width = newWidth + "px";
-        fileSidebar.style.flexBasis = newWidth + "px";
-        fileSidebar.style.maxWidth = newWidth + "px";
+        applyFileSidebarWidth(resizeStartWidth + movement);
     });
 
     function finishFileSidebarResize(event) {
@@ -812,15 +831,8 @@ if (fileSidebar) {
         }
     }
 
-    fileSidebarResizeHandle.addEventListener(
-        "pointerup",
-        finishFileSidebarResize
-    );
-
-    fileSidebarResizeHandle.addEventListener(
-        "pointercancel",
-        finishFileSidebarResize
-    );
+    fileSidebarResizeHandle.addEventListener("pointerup", finishFileSidebarResize);
+    fileSidebarResizeHandle.addEventListener("pointercancel", finishFileSidebarResize);
 
     fileSidebarResizeHandle.addEventListener("keydown", (event) => {
         if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") {
@@ -831,22 +843,10 @@ if (fileSidebar) {
 
         const currentWidth = fileSidebar.getBoundingClientRect().width;
         const change = event.key === "ArrowLeft" ? 20 : -20;
-        const maximumWidth = Math.max(
-            150,
-            Math.min(Math.round(window.innerWidth * 0.75), 520)
-        );
 
-        const newWidth = Math.max(
-            150,
-            Math.min(maximumWidth, currentWidth + change)
-        );
-
-        fileSidebar.style.width = newWidth + "px";
-        fileSidebar.style.flexBasis = newWidth + "px";
-        fileSidebar.style.maxWidth = newWidth + "px";
+        applyFileSidebarWidth(currentWidth + change);
     });
 }
-
 
 function closeFileDrawer() {
     pythonOutputScreen?.classList.remove("file-drawer-open");
