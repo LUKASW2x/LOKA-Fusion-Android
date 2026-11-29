@@ -25,6 +25,7 @@
                 <div class="explorer-actions">
                     <button id="open-file" type="button" data-i18n="open">فتح</button>
                     <button id="new-file" type="button" data-i18n="new">ملف جديد</button>
+                    <button id="choose-project-folder" type="button" data-i18n="chooseProjectFolder">اختيار مجلد المشروع</button>
                 </div>
 
                 <p id="file-message" role="status"></p>
@@ -170,6 +171,7 @@
             filePath: "مسار الملف",
             open: "فتح",
             new: "ملف جديد",
+            chooseProjectFolder: "اختيار مجلد المشروع",
             save: "حفظ",
             editorStatus: "حالة المحرر",
             terminalTitle: "الطرفية",
@@ -193,6 +195,7 @@
             filePath: "File path",
             open: "Open",
             new: "New file",
+            chooseProjectFolder: "Choose project folder",
             save: "Save",
             editorStatus: "Editor status",
             terminalTitle: "Terminal",
@@ -628,6 +631,82 @@
             }
         });
 
+
+    // Android Storage Access Framework: project folder selection test.
+    const chooseProjectFolderButton =
+        document.getElementById("choose-project-folder");
+
+    window.onLokaFolderPicked = (result) => {
+        if (chooseProjectFolderButton) {
+            chooseProjectFolderButton.disabled = false;
+        }
+
+        if (!result || result.success !== true) {
+            message.textContent = result?.cancelled
+                ? (language === "ar" ? "تم إلغاء اختيار المجلد." : "Folder selection cancelled.")
+                : (language === "ar"
+                    ? "تعذر اختيار المجلد. حاول مرة أخرى."
+                    : "Could not select the folder. Please try again.");
+            return;
+        }
+
+        try {
+            const savedResult = JSON.parse(
+                window.LokaAndroid.getSelectedProjectFolder()
+            );
+
+            const sameUri = !result.uri || result.uri === savedResult.uri;
+            const verified = savedResult.success === true &&
+                typeof savedResult.uri === "string" &&
+                savedResult.uri.length > 0 && sameUri;
+
+            message.textContent = verified
+                ? (language === "ar"
+                    ? "نجح الاختبار: تم اختيار المجلد وحفظ صلاحية الوصول إليه."
+                    : "Test passed: folder selected and access permission saved.")
+                : (language === "ar"
+                    ? "لم نتمكن من التحقق من حفظ صلاحية المجلد."
+                    : "Could not verify the saved folder permission.");
+        } catch (error) {
+            message.textContent = (language === "ar"
+                ? "حدث خطأ أثناء التحقق: "
+                : "Verification error: ") + error.message;
+        }
+    };
+
+    chooseProjectFolderButton?.addEventListener("click", () => {
+        const bridge = window.LokaAndroid;
+
+        if (!bridge ||
+            typeof bridge.chooseProjectFolder !== "function" ||
+            typeof bridge.getSelectedProjectFolder !== "function") {
+            message.textContent = language === "ar"
+                ? "جسر Android غير متاح في هذا الإصدار."
+                : "Android folder bridge is unavailable in this build.";
+            return;
+        }
+
+        chooseProjectFolderButton.disabled = true;
+        message.textContent = language === "ar"
+            ? "جارٍ فتح نافذة اختيار المجلد..."
+            : "Opening folder picker...";
+
+        try {
+            const request = JSON.parse(bridge.chooseProjectFolder());
+
+            if (request.success !== true || request.pending !== true) {
+                chooseProjectFolderButton.disabled = false;
+                message.textContent = request.message || (language === "ar"
+                    ? "تعذر فتح نافذة اختيار المجلد."
+                    : "Could not open the folder picker.");
+            }
+        } catch (error) {
+            chooseProjectFolderButton.disabled = false;
+            message.textContent = (language === "ar"
+                ? "حدث خطأ: "
+                : "Error: ") + error.message;
+        }
+    });
 
 /* LOKA REAL FILE EXPLORER */
 let currentDirectory = ".";
