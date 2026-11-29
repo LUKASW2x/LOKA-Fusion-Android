@@ -113,6 +113,62 @@ class MainActivity : Activity() {
         return parent to name
     }
 
+    private fun mimeTypeForName(name: String): String {
+        return when (name.substringAfterLast('.', "").lowercase()) {
+            "py" -> "text/x-python"
+            "js", "mjs", "cjs" -> "text/javascript"
+            "html", "htm" -> "text/html"
+            "css" -> "text/css"
+            "json" -> "application/json"
+            "xml" -> "application/xml"
+            "md", "markdown" -> "text/markdown"
+            "yaml", "yml" -> "text/yaml"
+            "toml" -> "application/toml"
+            "txt", "log" -> "text/plain"
+            "kt" -> "text/x-kotlin"
+            "java" -> "text/x-java-source"
+            "c", "h" -> "text/x-c"
+            "cpp", "cc", "hpp" -> "text/x-c++src"
+            "sh", "bash" -> "text/x-shellscript"
+            "sql" -> "application/sql"
+            else -> "application/octet-stream"
+        }
+    }
+
+    private fun documentFromUri(
+        treeUri: Uri,
+        documentUri: Uri,
+        fallbackName: String,
+        fallbackMime: String
+    ): ProjectDocument {
+        val documentId = DocumentsContract.getDocumentId(documentUri)
+        var displayName = fallbackName
+        var mimeType = fallbackMime
+
+        try {
+            contentResolver.query(
+                DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId),
+                arrayOf(
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE
+                ),
+                null, null, null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val nameIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                    val mimeIndex = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_MIME_TYPE)
+                    if (nameIndex >= 0 && !cursor.isNull(nameIndex)) displayName = cursor.getString(nameIndex)
+                    if (mimeIndex >= 0 && !cursor.isNull(mimeIndex)) mimeType = cursor.getString(mimeIndex)
+                }
+            }
+        } catch (_: Exception) {
+            // Keep fallback values if the document provider query fails.
+        }
+
+        val stableUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
+        return ProjectDocument(documentId, stableUri, displayName, mimeType)
+    }
+
     private fun writeDocument(document: ProjectDocument, content: String) {
         contentResolver.openOutputStream(document.uri, "wt")
             ?.use { stream -> OutputStreamWriter(stream, Charsets.UTF_8).use { it.write(content) } }
@@ -268,16 +324,19 @@ class MainActivity : Activity() {
                     findDocument(tree, targetPath)
                 } catch (_: java.io.FileNotFoundException) {
                     val (parent, name) = findParentAndName(tree, targetPath)
+                    val mimeType = mimeTypeForName(name)
                     val created = DocumentsContract.createDocument(
-                        contentResolver, parent.uri, "text/plain", name
+                        contentResolver, parent.uri, mimeType, name
                     ) ?: throw IllegalStateException("Could not create file")
-                    ProjectDocument(DocumentsContract.getDocumentId(created), created, name, "text/plain")
+                    documentFromUri(tree, created, name, mimeType)
                 }
                 if (document.mimeType == DocumentsContract.Document.MIME_TYPE_DIR) {
                     throw IllegalArgumentException("The selected path is a folder")
                 }
                 writeDocument(document, content)
-                currentProjectFile = pathSegments(targetPath).joinToString("/")
+                val parentPath = pathSegments(targetPath).dropLast(1).joinToString("/")
+                currentProjectFile = listOf(parentPath, document.name)
+                    .filter { it.isNotEmpty() }.joinToString("/")
                 JSONObject().put("success", true).put("saved_path", currentProjectFile).toString()
             } catch (error: Exception) { resultError(error) }
         }
@@ -290,14 +349,15 @@ class MainActivity : Activity() {
                 if (queryChildren(tree, parent).any { it.name == name }) {
                     throw IllegalStateException("A file or folder with this name already exists")
                 }
+                val mimeType = mimeTypeForName(name)
                 val created = DocumentsContract.createDocument(
-                    contentResolver, parent.uri, "text/plain", name
+                    contentResolver, parent.uri, mimeType, name
                 ) ?: throw IllegalStateException("Could not create the new file")
-                val document = ProjectDocument(
-                    DocumentsContract.getDocumentId(created), created, name, "text/plain"
-                )
+                val document = documentFromUri(tree, created, name, mimeType)
                 writeDocument(document, content)
-                currentProjectFile = pathSegments(path).joinToString("/")
+                val parentPath = pathSegments(path).dropLast(1).joinToString("/")
+                currentProjectFile = listOf(parentPath, document.name)
+                    .filter { it.isNotEmpty() }.joinToString("/")
                 JSONObject().put("success", true).put("saved_path", currentProjectFile).toString()
             } catch (error: Exception) { resultError(error) }
         }
