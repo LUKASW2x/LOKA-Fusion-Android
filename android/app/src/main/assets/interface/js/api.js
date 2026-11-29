@@ -168,6 +168,28 @@
             return request(`files/list?${query.toString()}`);
         },
 
+        renameFile(path, newName) {
+            if (hasAndroidFileBridge()) {
+                return Promise.resolve(nativeResult(
+                    window.LokaAndroid.renameProjectEntry(path, newName)
+                ));
+            }
+            return Promise.reject(new Error(
+                "Rename is currently available through Android project storage only"
+            ));
+        },
+
+        deleteFile(path) {
+            if (hasAndroidFileBridge()) {
+                return Promise.resolve(nativeResult(
+                    window.LokaAndroid.deleteProjectEntry(path)
+                ));
+            }
+            return Promise.reject(new Error(
+                "Delete is currently available through Android project storage only"
+            ));
+        },
+
         createDirectory(path) {
             if (hasAndroidFileBridge()) {
                 return Promise.resolve(nativeResult(

@@ -360,6 +360,91 @@ class MainActivity : Activity() {
             } catch (error: Exception) { resultError(error) }
         }
 
+        private fun validatedEntryName(value: String): String {
+            val name = value.trim()
+            if (name.isEmpty() || name == "." || name == "..") {
+                throw IllegalArgumentException("Enter a valid file or folder name")
+            }
+            if (name.contains('/') || name.contains('\\') || name.any { Character.isISOControl(it) }) {
+                throw IllegalArgumentException("A name cannot contain path separators or control characters")
+            }
+            return name
+        }
+
+        @JavascriptInterface
+        fun renameProjectEntry(path: String, requestedName: String): String {
+            return try {
+                val tree = selectedTreeUri()
+                val oldPath = pathSegments(path).joinToString("/")
+                if (oldPath.isEmpty()) throw IllegalArgumentException("The project root cannot be renamed")
+                val oldDocument = findDocument(tree, oldPath)
+                val newName = validatedEntryName(requestedName)
+                val parentPath = pathSegments(oldPath).dropLast(1).joinToString("/")
+                val parent = findDocument(tree, parentPath)
+                if (parent.mimeType != DocumentsContract.Document.MIME_TYPE_DIR) {
+                    throw IllegalArgumentException("Parent is not a folder")
+                }
+
+                if (oldDocument.name == newName) {
+                    JSONObject().put("success", true)
+                        .put("old_path", oldPath).put("new_path", oldPath)
+                        .put("is_directory", oldDocument.mimeType == DocumentsContract.Document.MIME_TYPE_DIR)
+                        .put("unchanged", true).toString()
+                } else {
+                    if (queryChildren(tree, parent).any {
+                        it.name == newName && it.documentId != oldDocument.documentId
+                    }) {
+                        throw IllegalStateException("A file or folder with this name already exists")
+                    }
+                    val renamedUri = DocumentsContract.renameDocument(
+                        contentResolver, oldDocument.uri, newName
+                    ) ?: throw IllegalStateException("The storage provider could not rename this item")
+                    val renamed = documentFromUri(tree, renamedUri, newName, oldDocument.mimeType)
+                    val newPath = listOf(parentPath, renamed.name)
+                        .filter { it.isNotEmpty() }.joinToString("/")
+
+                    currentProjectFile = currentProjectFile?.let { openPath ->
+                        when {
+                            openPath == oldPath -> newPath
+                            openPath.startsWith(oldPath + "/") -> newPath + openPath.removePrefix(oldPath)
+                            else -> openPath
+                        }
+                    }
+
+                    JSONObject().put("success", true)
+                        .put("old_path", oldPath).put("new_path", newPath)
+                        .put("is_directory", renamed.mimeType == DocumentsContract.Document.MIME_TYPE_DIR)
+                        .put("unchanged", false).toString()
+                }
+            } catch (error: Exception) { resultError(error) }
+        }
+
+        @JavascriptInterface
+        fun deleteProjectEntry(path: String): String {
+            return try {
+                val tree = selectedTreeUri()
+                val targetPath = pathSegments(path).joinToString("/")
+                if (targetPath.isEmpty()) throw IllegalArgumentException("The project root cannot be deleted")
+                val document = findDocument(tree, targetPath)
+                val isDirectory = document.mimeType == DocumentsContract.Document.MIME_TYPE_DIR
+                if (isDirectory && queryChildren(tree, document).isNotEmpty()) {
+                    throw IllegalStateException("Folder is not empty. Remove its contents first")
+                }
+                val deleted = DocumentsContract.deleteDocument(contentResolver, document.uri)
+                if (!deleted) throw IllegalStateException("The storage provider could not delete this item")
+
+                val wasOpen = currentProjectFile?.let { openPath ->
+                    openPath == targetPath || openPath.startsWith(targetPath + "/")
+                } ?: false
+                if (wasOpen) currentProjectFile = null
+
+                JSONObject().put("success", true)
+                    .put("deleted_path", targetPath)
+                    .put("is_directory", isDirectory)
+                    .put("was_open", wasOpen).toString()
+            } catch (error: Exception) { resultError(error) }
+        }
+
         @JavascriptInterface
         fun createProjectDirectory(path: String): String {
             return try {

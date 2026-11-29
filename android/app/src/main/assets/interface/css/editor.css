@@ -1070,3 +1070,179 @@
         transition: none;
     }
 }
+
+
+/* LOKA FILE ENTRY ACTION MENU — icon-only controls */
+.file-entry-menu {
+    position: fixed;
+    z-index: 1105;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px;
+    border: 1px solid rgba(201, 164, 92, 0.34);
+    border-radius: 12px;
+    background: #17171F;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.48);
+    direction: ltr;
+}
+
+.file-entry-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    color: #E8E1D5;
+    background: transparent;
+    font-size: 21px;
+    cursor: pointer;
+}
+
+.file-entry-action:hover,
+.file-entry-action:focus-visible {
+    color: #C9A45C;
+    border-color: rgba(201, 164, 92, 0.32);
+    background: rgba(201, 164, 92, 0.10);
+    outline: none;
+}
+
+.file-entry-action:active {
+    color: #A78BFA;
+    background: rgba(167, 139, 250, 0.14);
+}
+
+/* LOKA Fusion — unified accessible dialog */
+.loka-dialog-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    display: grid;
+    place-items: center;
+    padding: 22px;
+    box-sizing: border-box;
+    background: rgba(5, 5, 9, 0.78);
+    -webkit-backdrop-filter: blur(5px);
+    backdrop-filter: blur(5px);
+}
+
+.loka-dialog {
+    width: min(100%, 420px);
+    max-height: min(88vh, 620px);
+    overflow: auto;
+    box-sizing: border-box;
+    padding: 22px;
+    border: 1px solid rgba(201, 164, 92, 0.48);
+    border-radius: 18px;
+    background: linear-gradient(145deg, #191820, #111117);
+    color: #E8E1D5;
+    box-shadow: 0 22px 70px rgba(0, 0, 0, 0.62),
+                0 0 28px rgba(167, 139, 250, 0.10);
+    animation: loka-dialog-enter 160ms ease-out;
+}
+
+.loka-dialog-title {
+    margin: 0 0 12px;
+    color: #D8BD82;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.45;
+}
+
+.loka-dialog-message {
+    margin: 0 0 18px;
+    color: #C9C3D2;
+    font-size: 14px;
+    line-height: 1.8;
+    overflow-wrap: anywhere;
+}
+
+.loka-dialog-form {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.loka-dialog-label {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: #D8BD82;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.loka-dialog-input {
+    width: 100%;
+    min-height: 46px;
+    box-sizing: border-box;
+    padding: 10px 12px;
+    border: 1px solid rgba(201, 164, 92, 0.38);
+    border-radius: 10px;
+    outline: none;
+    background: #0D0D13;
+    color: #F0EAF7;
+    font: inherit;
+    font-size: 14px;
+}
+
+.loka-dialog-input:focus {
+    border-color: #C9A45C;
+    box-shadow: 0 0 0 3px rgba(201, 164, 92, 0.13);
+}
+
+.loka-dialog-actions {
+    display: flex;
+    justify-content: flex-start;
+    gap: 10px;
+}
+
+.loka-dialog-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 44px;
+    padding: 0;
+    border: 1px solid rgba(201, 164, 92, 0.32);
+    border-radius: 10px;
+    background: rgba(201, 164, 92, 0.08);
+    color: #E8E1D5;
+    font-size: 23px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.loka-dialog-button:focus-visible {
+    outline: 2px solid #A78BFA;
+    outline-offset: 3px;
+}
+
+.loka-dialog-button:active {
+    transform: scale(0.96);
+}
+
+.loka-dialog-confirm {
+    color: #D8BD82;
+    border-color: rgba(201, 164, 92, 0.55);
+    background: rgba(201, 164, 92, 0.14);
+}
+
+.loka-dialog-confirm.is-danger {
+    color: #E7B0A8;
+    border-color: rgba(205, 115, 115, 0.5);
+    background: rgba(145, 55, 65, 0.16);
+}
+
+@keyframes loka-dialog-enter {
+    from { opacity: 0; transform: translateY(8px) scale(0.985); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .loka-dialog { animation: none; }
+    .loka-dialog-button:active { transform: none; }
+}

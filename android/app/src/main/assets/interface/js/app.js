@@ -269,11 +269,151 @@
     const gutter = document.getElementById("editor-gutter");
     editor.attach(input, status, gutter);
 
-    function confirmDiscardUnsavedChanges() {
+    let activeLokaDialogClose = null;
+
+    function showLokaDialog(options) {
+        if (activeLokaDialogClose) activeLokaDialogClose();
+
+        return new Promise(resolve => {
+            const previousFocus = document.activeElement;
+            const isArabic = language === "ar";
+            const overlay = document.createElement("div");
+            overlay.className = "loka-dialog-backdrop";
+            overlay.dir = isArabic ? "rtl" : "ltr";
+
+            const panel = document.createElement("section");
+            panel.className = "loka-dialog";
+            panel.setAttribute("role", "dialog");
+            panel.setAttribute("aria-modal", "true");
+            panel.setAttribute("aria-labelledby", "loka-dialog-title");
+            panel.setAttribute("aria-describedby", "loka-dialog-message");
+
+            const heading = document.createElement("h2");
+            heading.id = "loka-dialog-title";
+            heading.className = "loka-dialog-title";
+            heading.textContent = options.title;
+
+            const messageText = document.createElement("p");
+            messageText.id = "loka-dialog-message";
+            messageText.className = "loka-dialog-message";
+            messageText.textContent = options.message;
+
+            const form = document.createElement("form");
+            form.className = "loka-dialog-form";
+            form.noValidate = true;
+
+            let field = null;
+            if (options.input) {
+                const fieldLabel = document.createElement("label");
+                fieldLabel.className = "loka-dialog-label";
+                fieldLabel.textContent = options.inputLabel || "";
+                field = document.createElement("input");
+                field.className = "loka-dialog-input";
+                field.type = "text";
+                field.value = options.inputValue || "";
+                field.placeholder = options.placeholder || "";
+                field.autocomplete = "off";
+                field.spellcheck = false;
+                field.dir = "auto";
+                field.setAttribute("aria-label", options.inputLabel || options.title);
+                fieldLabel.appendChild(field);
+                form.appendChild(fieldLabel);
+            }
+
+            const actions = document.createElement("div");
+            actions.className = "loka-dialog-actions";
+
+            const cancelButton = document.createElement("button");
+            cancelButton.type = "button";
+            cancelButton.className = "loka-dialog-button loka-dialog-cancel";
+            cancelButton.textContent = "×";
+            cancelButton.title = isArabic ? "إلغاء" : "Cancel";
+            cancelButton.setAttribute("aria-label", cancelButton.title);
+
+            const confirmButton = document.createElement("button");
+            confirmButton.type = "submit";
+            confirmButton.className = "loka-dialog-button loka-dialog-confirm";
+            if (options.danger) confirmButton.classList.add("is-danger");
+            confirmButton.textContent = options.confirmIcon || "✓";
+            confirmButton.title = options.confirmLabel || (isArabic ? "تأكيد" : "Confirm");
+            confirmButton.setAttribute("aria-label", confirmButton.title);
+
+            actions.append(cancelButton, confirmButton);
+            form.appendChild(actions);
+            panel.append(heading, messageText, form);
+            overlay.appendChild(panel);
+
+            let settled = false;
+            const finish = confirmed => {
+                if (settled) return;
+                settled = true;
+                document.removeEventListener("keydown", onKeyDown, true);
+                overlay.remove();
+                if (activeLokaDialogClose === closeDialog) activeLokaDialogClose = null;
+                if (previousFocus && typeof previousFocus.focus === "function") {
+                    previousFocus.focus();
+                }
+                resolve({ confirmed, value: field ? field.value : "" });
+            };
+            const closeDialog = () => finish(false);
+            const onKeyDown = event => {
+                if (event.key === "Escape") {
+                    event.preventDefault();
+                    finish(false);
+                    return;
+                }
+                if (event.key === "Tab") {
+                    const focusable = field
+                        ? [field, cancelButton, confirmButton]
+                        : [cancelButton, confirmButton];
+                    const first = focusable[0];
+                    const last = focusable[focusable.length - 1];
+                    if (event.shiftKey && document.activeElement === first) {
+                        event.preventDefault();
+                        last.focus();
+                    } else if (!event.shiftKey && document.activeElement === last) {
+                        event.preventDefault();
+                        first.focus();
+                    }
+                }
+            };
+
+            cancelButton.addEventListener("click", closeDialog);
+            form.addEventListener("submit", event => {
+                event.preventDefault();
+                if (field && !field.value.trim()) {
+                    field.focus();
+                    return;
+                }
+                finish(true);
+            });
+            overlay.addEventListener("click", event => {
+                if (event.target === overlay) closeDialog();
+            });
+            document.addEventListener("keydown", onKeyDown, true);
+            activeLokaDialogClose = closeDialog;
+            document.body.appendChild(overlay);
+            if (field) {
+                field.focus();
+                field.select();
+            } else {
+                confirmButton.focus();
+            }
+        });
+    }
+
+    async function confirmDiscardUnsavedChanges() {
         if (input.value === editor.savedText) return true;
-        return window.confirm(language === "ar"
-            ? "لديك تعديلات غير محفوظة. هل تريد المتابعة والتخلص منها؟"
-            : "You have unsaved changes. Continue and discard them?");
+        const result = await showLokaDialog({
+            title: language === "ar" ? "تعديلات غير محفوظة" : "Unsaved changes",
+            message: language === "ar"
+                ? "لديك تعديلات لم تحفظها. هل تريد المتابعة والتخلص منها؟"
+                : "You have unsaved changes. Continue and discard them?",
+            confirmLabel: language === "ar" ? "متابعة دون حفظ" : "Discard changes",
+            confirmIcon: "↪",
+            danger: true
+        });
+        return result.confirmed;
     }
 
     // LOKA Fusion: direct Python execution
@@ -598,7 +738,7 @@
                 return;
             }
 
-            if (!confirmDiscardUnsavedChanges()) return;
+            if (!(await confirmDiscardUnsavedChanges())) return;
 
             try {
                 const result = await runAction(
@@ -685,7 +825,7 @@
                 return;
             }
 
-            if (!confirmDiscardUnsavedChanges()) return;
+            if (!(await confirmDiscardUnsavedChanges())) return;
 
             try {
                 const result = await runAction(
@@ -813,7 +953,149 @@
 
 /* LOKA REAL FILE EXPLORER */
 let currentDirectory = ".";
+let activeFileEntryMenu = null;
 
+function closeFileEntryMenu() {
+    if (activeFileEntryMenu) {
+        activeFileEntryMenu.remove();
+        activeFileEntryMenu = null;
+    }
+}
+
+function showFileEntryMenu(entry, anchor) {
+    closeFileEntryMenu();
+
+    const menu = document.createElement("div");
+    menu.className = "file-entry-menu";
+    menu.setAttribute("role", "group");
+    menu.setAttribute("aria-label", language === "ar" ? "عمليات العنصر" : "Item actions");
+
+    const actions = [
+        {
+            icon: "✎",
+            label: language === "ar" ? "إعادة تسمية" : "Rename",
+            run: async () => {
+                const oldName = entry.name;
+                const renameDialog = await showLokaDialog({
+                    title: language === "ar" ? "إعادة تسمية العنصر" : "Rename item",
+                    message: language === "ar"
+                        ? "اكتب الاسم الجديد للملف أو المجلد."
+                        : "Enter a new name for this file or folder.",
+                    input: true,
+                    inputLabel: language === "ar" ? "الاسم الجديد" : "New name",
+                    inputValue: oldName,
+                    confirmLabel: language === "ar" ? "حفظ الاسم" : "Save name",
+                    confirmIcon: "✓"
+                });
+                if (!renameDialog.confirmed) return;
+                const newName = renameDialog.value.trim();
+                if (!newName || newName === oldName) return;
+
+                try {
+                    const result = await runAction(
+                        () => window.LokaAPI.renameFile(entry.path, newName),
+                        language === "ar" ? "تمت إعادة التسمية" : "Item renamed"
+                    );
+                    if (currentOpenFilePath && (
+                        currentOpenFilePath === entry.path ||
+                        currentOpenFilePath.startsWith(entry.path + "/")
+                    )) {
+                        currentOpenFilePath = result.new_path +
+                            currentOpenFilePath.slice(entry.path.length);
+                        pathInput.value = currentOpenFilePath;
+                        const title = document.querySelector(".editor-file-name");
+                        if (title) {
+                            title.textContent = currentOpenFilePath;
+                            title.title = currentOpenFilePath;
+                        }
+                    }
+                    await loadFileDirectory(currentDirectory);
+                } catch (_) {
+                    // runAction displays the operation error.
+                }
+            }
+        },
+        {
+            icon: "⌫",
+            label: language === "ar" ? "حذف" : "Delete",
+            run: async () => {
+                const isOpen = !!currentOpenFilePath && (
+                    currentOpenFilePath === entry.path ||
+                    currentOpenFilePath.startsWith(entry.path + "/")
+                );
+                if (isOpen && !(await confirmDiscardUnsavedChanges())) return;
+
+                const description = entry.is_directory
+                    ? (language === "ar" ? "المجلد" : "folder")
+                    : (language === "ar" ? "الملف" : "file");
+                const deleteDialog = await showLokaDialog({
+                    title: language === "ar" ? "تأكيد الحذف" : "Confirm deletion",
+                    message: language === "ar"
+                        ? `هل تريد حذف ${description} «${entry.name}»؟ لا يمكن التراجع عن هذا الإجراء.`
+                        : `Delete ${description} “${entry.name}”? This action cannot be undone.`,
+                    confirmLabel: language === "ar" ? "حذف نهائي" : "Delete permanently",
+                    confirmIcon: "⌫",
+                    danger: true
+                });
+                if (!deleteDialog.confirmed) return;
+
+                try {
+                    const result = await runAction(
+                        () => window.LokaAPI.deleteFile(entry.path),
+                        language === "ar" ? "تم حذف العنصر" : "Item deleted"
+                    );
+                    if (result.was_open || isOpen) {
+                        currentOpenFilePath = null;
+                        pathInput.value = "";
+                        editor.applyState({text: "", cursor: 0});
+                        editor.markSaved();
+                        const title = document.querySelector(".editor-file-name");
+                        if (title) {
+                            title.textContent = language === "ar" ? "لا يوجد ملف مفتوح" : "No file open";
+                            title.removeAttribute("title");
+                        }
+                    }
+                    await loadFileDirectory(currentDirectory);
+                } catch (_) {
+                    // runAction displays the operation error, including non-empty folders.
+                }
+            }
+        }
+    ];
+
+    for (const action of actions) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "file-entry-action";
+        button.textContent = action.icon;
+        button.title = action.label;
+        button.setAttribute("aria-label", action.label);
+        button.addEventListener("click", async event => {
+            event.stopPropagation();
+            closeFileEntryMenu();
+            await action.run();
+        });
+        menu.appendChild(button);
+    }
+
+    document.body.appendChild(menu);
+    const rect = anchor.getBoundingClientRect();
+    const menuWidth = 112;
+    const menuHeight = 52;
+    menu.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - menuWidth - 8))}px`;
+    menu.style.top = `${Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - menuHeight - 8))}px`;
+    activeFileEntryMenu = menu;
+}
+
+document.addEventListener("click", event => {
+    if (!activeFileEntryMenu || activeFileEntryMenu.contains(event.target)) return;
+    if (event.target.closest?.(".file-tree-item")) return;
+    closeFileEntryMenu();
+});
+
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape") closeFileEntryMenu();
+});
 
 async function loadFileDirectory(directory = currentDirectory) {
     const tree = document.getElementById("file-tree");
@@ -850,6 +1132,42 @@ async function loadFileDirectory(directory = currentDirectory) {
                 button.className = "file-tree-item";
                 button.setAttribute("role", "treeitem");
                 button.dir = "auto";
+                button.title = language === "ar"
+                    ? "اضغط مطولاً لعمليات الملف أو المجلد"
+                    : "Long-press for file or folder actions";
+                let longPressTimer = null;
+                let suppressClickAfterLongPress = false;
+                button.addEventListener("pointerdown", event => {
+                    if (event.pointerType !== "touch") return;
+                    suppressClickAfterLongPress = false;
+                    longPressTimer = window.setTimeout(() => {
+                        longPressTimer = null;
+                        suppressClickAfterLongPress = true;
+                        window.setTimeout(() => {
+                            suppressClickAfterLongPress = false;
+                        }, 1200);
+                        showFileEntryMenu(entry, button);
+                    }, 560);
+                });
+                ["pointerup", "pointercancel", "pointerleave"].forEach(type => {
+                    button.addEventListener(type, () => {
+                        if (longPressTimer !== null) {
+                            window.clearTimeout(longPressTimer);
+                            longPressTimer = null;
+                        }
+                    });
+                });
+                button.addEventListener("contextmenu", event => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    showFileEntryMenu(entry, button);
+                });
+                button.addEventListener("keydown", event => {
+                    if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+                        event.preventDefault();
+                        showFileEntryMenu(entry, button);
+                    }
+                });
 
                 const icon = document.createElement("span");
                 icon.className = entry.is_directory
@@ -872,7 +1190,13 @@ async function loadFileDirectory(directory = currentDirectory) {
                     children.hidden = true;
                     row.appendChild(children);
 
-                    button.addEventListener("click", async () => {
+                    button.addEventListener("click", async event => {
+                        if (suppressClickAfterLongPress) {
+                            suppressClickAfterLongPress = false;
+                            event.preventDefault();
+                            return;
+                        }
+                        closeFileEntryMenu();
                         const opening = children.hidden;
                         children.hidden = !opening;
                         button.setAttribute("aria-expanded", String(opening));
@@ -895,8 +1219,14 @@ async function loadFileDirectory(directory = currentDirectory) {
                         }
                     });
                 } else {
-                    button.addEventListener("click", async () => {
-                        if (!confirmDiscardUnsavedChanges()) return;
+                    button.addEventListener("click", async event => {
+                        if (suppressClickAfterLongPress) {
+                            suppressClickAfterLongPress = false;
+                            event.preventDefault();
+                            return;
+                        }
+                        closeFileEntryMenu();
+                        if (!(await confirmDiscardUnsavedChanges())) return;
 
                         try {
                             const state = await window.LokaAPI.openFile(entry.path);
