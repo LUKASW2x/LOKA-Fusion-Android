@@ -1,0 +1,384 @@
+cat > ~/loka-fm-install.sh <<'LOKA_INSTALLER'
+#!/data/data/com.termux/files/usr/bin/bash
+# LOKA Fusion Android - File Manager Phase 1A installer
+# Usage: bash loka-fm-install.sh [check|apply|rollback]   (default: check = no project changes)
+set -u
+
+MODE="${1:-check}"
+ROOT="$HOME/loka-fusion-android"
+REL="android/app/src/main/assets/interface"
+IF="$ROOT/$REL"
+WANT_BRANCH="feature/file-manager-test-app"
+WANT_COMMIT="${EXPECTED_COMMIT:-d0828ea}"
+BK_ROOT="$HOME/loka-backups"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+
+ok()  { printf '  [PASS] %s\n' "$1"; }
+die() { printf '\n[STOP] %s\nNo project file was modified.\n' "$1"; exit 1; }
+g()   { git -C "$ROOT" "$@"; }
+sha() { sha256sum "$1" | cut -d' ' -f1; }
+
+echo "== LOKA File Manager 1A | mode: $MODE =="
+case "$MODE" in check|apply|rollback) ;; *) die "Unknown mode '$MODE' (use: check | apply | rollback)";; esac
+
+echo "== 1. Safety checks =="
+for c in git node awk sed grep sha256sum cmp diff comm; do
+  command -v "$c" >/dev/null 2>&1 || die "Missing tool: $c (for node: pkg install nodejs)"
+done
+ok "required tools"
+[ -d "$ROOT/.git" ] || die "$ROOT is not a git repository"
+TOP="$(g rev-parse --show-toplevel 2>/dev/null)" || die "git failed in $ROOT"
+[ "$TOP" = "$(cd "$ROOT" && pwd -P)" ] || die "Repository root mismatch: $TOP"
+case "$TOP" in *loka-hybrid-ide*) die "Refusing to touch the original project";; esac
+ok "working in $TOP"
+BR="$(g branch --show-current)"
+[ "$BR" != "main" ] || die "On main - refusing"
+[ "$BR" = "$WANT_BRANCH" ] || die "Branch is '$BR', expected '$WANT_BRANCH'"
+ok "branch $BR"
+HEAD_FULL="$(g rev-parse HEAD)"
+if [ "$MODE" != rollback ]; then
+  case "$HEAD_FULL" in
+    "$WANT_COMMIT"*) ok "HEAD ${HEAD_FULL:0:7}";;
+    *) die "HEAD is ${HEAD_FULL:0:7}, expected $WANT_COMMIT (if newer commits are intended: EXPECTED_COMMIT=<hash> bash ~/loka-fm-install.sh)";;
+  esac
+fi
+for f in index.html js/api.js js/app.js js/editor.js css/theme.css css/layout.css css/editor.css css/terminal.css; do
+  [ -f "$IF/$f" ] || die "Missing file: $REL/$f"
+done
+ok "interface files present"
+KT="$(g ls-files | grep -E '(^|/)(FileTransferManager|MainActivity)\.kt$')"
+[ "$(printf '%s\n' "$KT" | grep -c .)" -ge 2 ] || die "FileTransferManager.kt / MainActivity.kt not found in git"
+ok "FileTransferManager.kt located (read-only, never modified)"
+
+PROT="$WORK/prot.list"
+{ printf '%s\n' "$KT"
+  for f in js/api.js js/app.js js/editor.js css/theme.css css/layout.css css/editor.css css/terminal.css; do echo "$REL/$f"; done
+} > "$PROT"
+prot_hash() { (cd "$ROOT" && while IFS= read -r p; do sha256sum "$p"; done < "$PROT"); }
+
+HTML="$IF/index.html"
+NJS="$IF/js/filemanager.js"
+NCSS="$IF/css/filemanager.css"
+
+# ------------------------------------------------------------------ rollback
+if [ "$MODE" = rollback ]; then
+  BK="$(cat "$BK_ROOT/LATEST" 2>/dev/null)"
+  { [ -n "$BK" ] && [ -f "$BK/$REL/index.html" ] && [ -f "$BK/index.after.sha" ]; } || die "No usable backup found in $BK_ROOT"
+  echo "== Rollback from $BK =="
+  [ -f "$HTML" ] && [ "$(sha "$HTML")" = "$(cat "$BK/index.after.sha")" ] \
+    || die "index.html changed after install. Restore manually: cp \"$BK/$REL/index.html\" \"$HTML\""
+  cp -p "$BK/$REL/index.html" "$HTML" && echo "  [DONE] index.html restored" || { echo "  [ERROR] restore failed"; exit 1; }
+  rm_if_ours() {
+    [ -f "$1" ] || { echo "  [SKIP] already absent: $1"; return; }
+    if [ "$(sha "$1")" = "$(cat "$2")" ]; then rm "$1" && echo "  [DONE] removed $1"
+    else echo "  [KEPT] $1 was modified after install - remove manually if wanted"; fi
+  }
+  rm_if_ours "$NJS" "$BK/fm.js.sha"
+  rm_if_ours "$NCSS" "$BK/fm.css.sha"
+  echo "== git status for the three files =="
+  g status --short -- "$REL/index.html" "$REL/js/filemanager.js" "$REL/css/filemanager.css"
+  exit 0
+fi
+
+# ------------------------------------------------------------------ pre-install conditions
+[ ! -e "$NJS" ]  || die "$REL/js/filemanager.js already exists - will not overwrite"
+[ ! -e "$NCSS" ] || die "$REL/css/filemanager.css already exists - will not overwrite"
+if grep -q 'filemanager' "$HTML"; then die "index.html already mentions filemanager"; fi
+[ "$(grep -cF 'href="css/terminal.css"' "$HTML")" = 1 ] || die "index.html: terminal.css link not found exactly once"
+[ "$(grep -cF 'src="js/app.js"' "$HTML")" = 1 ] || die "index.html: app.js script not found exactly once"
+DIRTY="$(g status --porcelain -- "$REL/index.html" "$REL/js/filemanager.js" "$REL/css/filemanager.css")"
+[ -z "$DIRTY" ] || die "Uncommitted changes in files this update touches:"$'\n'"$DIRTY"
+ok "no conflicting uncommitted changes"
+echo "  [INFO] other uncommitted entries (will not be touched): $(g status --porcelain | wc -l | tr -d ' ')"
+
+# ------------------------------------------------------------------ candidate files (temp dir only)
+cat > "$WORK/filemanager.js" <<'EOF_FM_JS'
+/* LOKA Fusion — File Manager (Phase 1A: browse, search, sort, select, info) */
+(() => {
+    "use strict";
+
+    const explorer = document.getElementById("explorer");
+    const api = window.LokaAPI;
+    if (!explorer || !api || typeof api.listFiles !== "function") {
+        console.warn("LOKA file manager: dependencies missing; not started.");
+        return;
+    }
+    if (document.getElementById("fm-root")) return;
+
+    const T = {
+        ar: {
+            title: "مدير الملفات", root: "المشروع", search: "ابحث في هذا المجلد…",
+            sortLabel: "ترتيب حسب", name: "الاسم", size: "الحجم", type: "النوع", date: "التاريخ",
+            up: "المجلد الأعلى", refresh: "تحديث", hidden: "الملفات المخفية",
+            viewList: "عرض القائمة", viewGrid: "عرض الشبكة", select: "تحديد متعدد",
+            sortAsc: "ترتيب تصاعدي", sortDesc: "ترتيب تنازلي",
+            empty: "هذا المجلد فارغ", emptyHint: "لا توجد عناصر لعرضها هنا.",
+            noMatch: "لا توجد نتائج", noMatchHint: "جرّب كلمة أخرى أو أظهر الملفات المخفية.",
+            errTitle: "تعذر تحميل الملفات", retry: "إعادة المحاولة",
+            noFolderTitle: "لم يتم اختيار مجلد المشروع",
+            noFolderHint: "اختر مجلد المشروع ليظهر محتواه هنا.",
+            chooseFolder: "اختيار مجلد المشروع", selected: "محدد", selectAll: "تحديد الكل",
+            invert: "عكس التحديد", exit: "إنهاء التحديد", info: "معلومات", close: "إغلاق",
+            openEditor: "فتح في المحرر", openFolder: "فتح المجلد", legacy: "فتح أو إنشاء بالمسار",
+            folder: "مجلد", file: "ملف", fType: "النوع", fPath: "المسار", fLoc: "الموقع",
+            fSize: "الحجم", fDate: "آخر تعديل", fItems: "عدد العناصر", fFolders: "المجلدات",
+            fFiles: "الملفات", fTotal: "الحجم الكلي المعروف",
+            fUnknown: "بعض الأحجام غير متوفرة من مزوّد التخزين.",
+            counting: "جارٍ العد…", unavailable: "غير متاح",
+            noOpen: "تعذر الوصول إلى عنصر فتح الملف.", noPicker: "عنصر اختيار المجلد غير متاح."
+        },
+        en: {
+            title: "File Manager", root: "Project", search: "Search this folder…",
+            sortLabel: "Sort by", name: "Name", size: "Size", type: "Type", date: "Date",
+            up: "Parent folder", refresh: "Refresh", hidden: "Hidden files",
+            viewList: "List view", viewGrid: "Grid view", select: "Multi-select",
+            sortAsc: "Ascending", sortDesc: "Descending",
+            empty: "This folder is empty", emptyHint: "There is nothing to show here.",
+            noMatch: "No results", noMatchHint: "Try another term or show hidden files.",
+            errTitle: "Could not load files", retry: "Try again",
+            noFolderTitle: "No project folder selected",
+            noFolderHint: "Choose your project folder to see its contents here.",
+            chooseFolder: "Choose project folder", selected: "selected", selectAll: "Select all",
+            invert: "Invert", exit: "Exit selection", info: "Details", close: "Close",
+            openEditor: "Open in editor", openFolder: "Open folder", legacy: "Open or create by path",
+            folder: "Folder", file: "File", fType: "Type", fPath: "Path", fLoc: "Location",
+            fSize: "Size", fDate: "Modified", fItems: "Items", fFolders: "Folders",
+            fFiles: "Files", fTotal: "Total known size",
+            fUnknown: "Some sizes are not provided by the storage provider.",
+            counting: "Counting…", unavailable: "Unavailable",
+            noOpen: "Open-file control not found.", noPicker: "Folder picker control not found."
+        }
+    };
+
+    const PREF_KEY = "loka_fm_prefs_v1";
+    const st = {
+        lang: document.documentElement.lang === "en" ? "en" : "ar",
+        cwd: ".", entries: [], loaded: false, loading: false, error: null,
+        query: "", sortKey: "name", sortDir: "asc", view: "list", showHidden: false,
+        selecting: false, selected: new Map(), reqId: 0
+    };
+    const t = key => (T[st.lang] || T.ar)[key] || key;
+
+    function loadPrefs() {
+        try {
+            const p = JSON.parse(localStorage.getItem(PREF_KEY) || "{}");
+            if (p.view === "grid" || p.view === "list") st.view = p.view;
+            if (["name", "size", "type", "date"].includes(p.sortKey)) st.sortKey = p.sortKey;
+            if (p.sortDir === "asc" || p.sortDir === "desc") st.sortDir = p.sortDir;
+            st.showHidden = p.showHidden === true;
+        } catch (_) { /* preferences are optional */ }
+    }
+    function savePrefs() {
+        try {
+            localStorage.setItem(PREF_KEY, JSON.stringify({
+                view: st.view, sortKey: st.sortKey, sortDir: st.sortDir, showHidden: st.showHidden
+            }));
+        } catch (_) { /* preferences are optional */ }
+    }
+
+    const CATS = {
+        code: "kt java py js mjs cjs ts tsx jsx html htm css json xml yaml yml toml sh bash c h cpp cc hpp sql gradle kts rs go php rb",
+        image: "png jpg jpeg gif webp svg bmp ico",
+        archive: "zip tar gz tgz 7z rar xz bz2",
+        text: "txt md markdown log csv pdf doc docx",
+        apk: "apk aab so jar dex bin"
+    };
+    const EXT_CAT = {};
+    Object.keys(CATS).forEach(c => CATS[c].split(" ").forEach(x => { EXT_CAT[x] = c; }));
+
+    const ICON = {
+        folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+        code: '<path d="m8 8-4 4 4 4M16 8l4 4-4 4M14 5l-4 14"/>',
+        image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-8 8"/>',
+        archive: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v10M10 8h2M12 12h2"/>',
+        text: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>',
+        apk: '<path d="M12 3 4 7v10l8 4 8-4V7z"/><path d="m4 7 8 4 8-4M12 11v10"/>',
+        file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+        info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+        list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+        grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+        eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+        eyeoff: '<path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 5c6 0 10 7 10 7a17 17 0 0 1-3.2 4M6.2 6.9A17 17 0 0 0 2 12s4 7 10 7a9.7 9.7 0 0 0 4-.9"/>',
+        refresh: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/>',
+        up: '<path d="M12 19V5M5 12l7-7 7 7"/>',
+        down: '<path d="M12 5v14M19 12l-7 7-7-7"/>',
+        select: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="m8 12 3 3 5-6"/>',
+        close: '<path d="M18 6 6 18M6 6l12 12"/>',
+        alert: '<path d="M12 3 2 20h20z"/><path d="M12 10v5M12 17.5v.5"/>'
+    };
+    function icon(name) {
+        return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" ' +
+            'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ' +
+            'focusable="false">' + (ICON[name] || ICON.file) + "</svg>";
+    }
+
+    const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+    const num = v => (typeof v === "number" ? v : -1);
+    function ext(name) {
+        const i = name.lastIndexOf(".");
+        return i > 0 ? name.slice(i + 1).toLowerCase() : "";
+    }
+    function category(entry) {
+        if (entry.is_directory) return "folder";
+        return EXT_CAT[ext(entry.name)] || "file";
+    }
+    function parentOf(path) {
+        const i = path.lastIndexOf("/");
+        return i < 0 ? "." : (path.slice(0, i) || ".");
+    }
+    function fmtSize(n) {
+        if (typeof n !== "number" || n < 0) return "—";
+        const units = ["B", "KB", "MB", "GB"];
+        let i = 0, v = n;
+        while (v >= 1024 && i < units.length - 1) { v /= 1024; i += 1; }
+        return (i === 0 ? String(v) : v.toFixed(v < 10 ? 1 : 0)) + " " + units[i];
+    }
+    function fmtDate(ms, full) {
+        if (typeof ms !== "number" || !(ms > 0)) return "—";
+        const d = new Date(ms);
+        try {
+            return d.toLocaleString(st.lang === "ar" ? "ar" : "en",
+                full ? { dateStyle: "medium", timeStyle: "short" } : { dateStyle: "medium" });
+        } catch (_) {
+            return d.toISOString().slice(0, 16).replace("T", " ");
+        }
+    }
+    function typeLabel(e) {
+        if (e.is_directory) return t("folder");
+        const x = ext(e.name);
+        return x ? x.toUpperCase() + " · " + t("file") : t("file");
+    }
+    function countLabel(n, kind) {
+        if (st.lang === "ar") return n + " " + (kind === "d" ? "مجلد" : "ملف");
+        const one = n === 1;
+        return n + " " + (kind === "d" ? (one ? "folder" : "folders") : (one ? "file" : "files"));
+    }
+
+    // ---------------------------------------------------------------- DOM
+    const root = document.createElement("div");
+    root.id = "fm-root";
+    root.className = "fm";
+    root.innerHTML =
+        '<div class="fm-head">' +
+        '<h2 class="fm-title" data-t="title"></h2>' +
+        '<div class="fm-tools">' +
+        '<button type="button" class="fm-btn" data-act="up"></button>' +
+        '<button type="button" class="fm-btn" data-act="refresh"></button>' +
+        '<button type="button" class="fm-btn" data-act="hidden"></button>' +
+        '<button type="button" class="fm-btn" data-act="select"></button>' +
+        '<button type="button" class="fm-btn" data-act="view"></button>' +
+        '<button type="button" class="fm-btn" data-act="dir"></button>' +
+        "</div></div>" +
+        '<nav class="fm-crumbs"></nav>' +
+        '<div class="fm-controls">' +
+        '<input type="search" class="fm-search" autocomplete="off" spellcheck="false" dir="auto">' +
+        '<select class="fm-sort" data-label="sortLabel">' +
+        '<option value="name" data-t="name"></option>' +
+        '<option value="size" data-t="size"></option>' +
+        '<option value="type" data-t="type"></option>' +
+        '<option value="date" data-t="date"></option>' +
+        "</select></div>" +
+        '<div class="fm-flash" role="status" hidden></div>' +
+        '<div class="fm-selbar" hidden>' +
+        '<button type="button" class="fm-btn" data-act="exit"></button>' +
+        '<span class="fm-selcount"></span>' +
+        '<button type="button" class="fm-btn" data-act="all" data-t="selectAll"></button>' +
+        '<button type="button" class="fm-btn" data-act="invert" data-t="invert"></button>' +
+        '<button type="button" class="fm-btn" data-act="info"></button>' +
+        "</div>" +
+        '<div class="fm-body" role="list"></div>' +
+        '<div class="fm-summary" role="status"></div>' +
+        '<div class="fm-backdrop" hidden></div>' +
+        '<section class="fm-sheet" role="dialog" aria-modal="true" hidden></section>';
+
+    const welcome = explorer.querySelector(".welcome-panel");
+    if (welcome) welcome.after(root); else explorer.prepend(root);
+
+    // The old path form is kept intact (same ids, same listeners) inside a collapsible section.
+    const legacyPanel = explorer.querySelector(".editor-panel");
+    let legacySummary = null;
+    if (legacyPanel) {
+        const details = document.createElement("details");
+        details.className = "fm-legacy";
+        legacySummary = document.createElement("summary");
+        details.appendChild(legacySummary);
+        root.after(details);
+        details.appendChild(legacyPanel);
+    }
+
+    const $ = s => root.querySelector(s);
+    const crumbsEl = $(".fm-crumbs"), searchEl = $(".fm-search"), sortEl = $(".fm-sort");
+    const flashEl = $(".fm-flash"), selbar = $(".fm-selbar"), selCount = $(".fm-selcount");
+    const body = $(".fm-body"), summary = $(".fm-summary");
+    const backdrop = $(".fm-backdrop"), sheet = $(".fm-sheet");
+    const btn = {};
+    root.querySelectorAll("button[data-act]").forEach(b => { btn[b.dataset.act] = b; });
+
+    function setBtn(act, iconName, label, pressed) {
+        const b = btn[act];
+        if (!b) return;
+        b.innerHTML = icon(iconName);
+        b.title = label;
+        b.setAttribute("aria-label", label);
+        if (pressed !== undefined) b.setAttribute("aria-pressed", String(!!pressed));
+    }
+    function updateToolbar() {
+        setBtn("up", "up", t("up"));
+        setBtn("refresh", "refresh", t("refresh"));
+        setBtn("hidden", st.showHidden ? "eye" : "eyeoff", t("hidden"), st.showHidden);
+        setBtn("select", "select", t("select"), st.selecting);
+        setBtn("view", st.view === "grid" ? "list" : "grid",
+            st.view === "grid" ? t("viewList") : t("viewGrid"));
+        setBtn("dir", st.sortDir === "asc" ? "up" : "down",
+            st.sortDir === "asc" ? t("sortAsc") : t("sortDesc"));
+        setBtn("exit", "close", t("exit"));
+        setBtn("info", "info", t("info"));
+        btn.up.disabled = st.cwd === "." || st.cwd === "";
+        sortEl.value = st.sortKey;
+    }
+    function applyLang() {
+        root.querySelectorAll("[data-t]").forEach(n => { n.textContent = t(n.dataset.t); });
+        root.querySelectorAll("[data-label]").forEach(n => {
+            const l = t(n.dataset.label);
+            n.title = l;
+            n.setAttribute("aria-label", l);
+        });
+        searchEl.placeholder = t("search");
+        searchEl.setAttribute("aria-label", t("search"));
+        crumbsEl.setAttribute("aria-label", t("fPath"));
+        if (legacySummary) legacySummary.textContent = t("legacy");
+    }
+
+    // ---------------------------------------------------------------- data
+    function visible() {
+        const q = st.query.trim().toLowerCase();
+        const list = st.entries.filter(e =>
+            (st.showHidden || !e.name.startsWith(".")) && (!q || e.name.toLowerCase().includes(q)));
+        const dir = st.sortDir === "asc" ? 1 : -1;
+        return list.sort((a, b) => {
+            if (a.is_directory !== b.is_directory) return a.is_directory ? -1 : 1;
+            let r = 0;
+            if (st.sortKey === "name") return collator.compare(a.name, b.name) * dir;
+            if (st.sortKey === "size") r = num(a.size) - num(b.size);
+            else if (st.sortKey === "type") r = collator.compare(ext(a.name), ext(b.name));
+            else if (st.sortKey === "date") r = num(a.modified) - num(b.modified);
+            return r !== 0 ? r * dir : collator.compare(a.name, b.name);
+        });
+    }
+
+    async function load(path, silent) {
+        const id = ++st.reqId;
+        const target = path || ".";
+        if (!silent) {
+            st.cwd = target;
+            st.loading = true;
+            st.error = null;
+            render();
+        }
+        try {
+            const res = await api.listFiles(target);
+            if (id !== st.reqId) return;
+            st.cwd = (res && typeof res.path === "string" && res.path) || target;
+            st.entries = Array.isArray(res && res.entries)
+                ? res.entries.filter(e => e && typeof e.name === "string" && typeof e.path ==
