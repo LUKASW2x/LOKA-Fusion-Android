@@ -676,24 +676,33 @@
 
     document.getElementById("new-file")
         .addEventListener("click", async () => {
+            const newPath = pathInput.value.trim();
+            if (!newPath) {
+                message.textContent = language === "ar"
+                    ? "اكتب اسم الملف أو مساره أولاً."
+                    : "Enter a file name or path first.";
+                pathInput.focus();
+                return;
+            }
+
             if (!confirmDiscardUnsavedChanges()) return;
 
             try {
-                await runAction(
-                    () => window.LokaAPI.newFile(false),
-                    "New document created"
+                const result = await runAction(
+                    () => window.LokaAPI.newFile(newPath, false),
+                    language === "ar" ? "تم إنشاء الملف" : "File created"
                 );
 
-                currentOpenFilePath = null;
-                pathInput.value = "";
+                currentOpenFilePath = result.saved_path || newPath;
+                pathInput.value = currentOpenFilePath;
                 document.querySelector(".editor-file-name").textContent =
-                    "untitled";
+                    currentOpenFilePath;
                 editor.applyState({text: "", cursor: 0});
-
+                await loadFileDirectory(currentDirectory);
                 showScreen("editor");
                 input.focus();
             } catch (_) {
-                // Unsaved changes are protected by the backend.
+                // The file is not opened unless creation succeeds.
             }
         });
 

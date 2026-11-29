@@ -144,7 +144,6 @@ class MainActivity : Activity() {
         val documentId = DocumentsContract.getDocumentId(documentUri)
         var displayName = fallbackName
         var mimeType = fallbackMime
-
         try {
             contentResolver.query(
                 DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId),
@@ -164,7 +163,6 @@ class MainActivity : Activity() {
         } catch (_: Exception) {
             // Keep fallback values if the document provider query fails.
         }
-
         val stableUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId)
         return ProjectDocument(documentId, stableUri, displayName, mimeType)
     }
@@ -371,9 +369,25 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun newProjectFile(): String {
-            currentProjectFile = null
-            return JSONObject().put("success", true).toString()
+        fun newProjectFile(path: String): String {
+            return try {
+                val tree = selectedTreeUri()
+                val (parent, name) = findParentAndName(tree, path)
+                if (queryChildren(tree, parent).any { it.name == name }) {
+                    throw IllegalStateException("A file or folder with this name already exists")
+                }
+                val mimeType = mimeTypeForName(name)
+                val created = DocumentsContract.createDocument(
+                    contentResolver, parent.uri, mimeType, name
+                ) ?: throw IllegalStateException("Could not create the new file")
+                val document = documentFromUri(tree, created, name, mimeType)
+                writeDocument(document, "")
+                val parentPath = pathSegments(path).dropLast(1).joinToString("/")
+                currentProjectFile = listOf(parentPath, document.name)
+                    .filter { it.isNotEmpty() }.joinToString("/")
+                JSONObject().put("success", true)
+                    .put("saved_path", currentProjectFile).toString()
+            } catch (error: Exception) { resultError(error) }
         }
     }
 

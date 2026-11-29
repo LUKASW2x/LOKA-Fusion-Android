@@ -142,13 +142,13 @@
             ));
         },
 
-        newFile(discardChanges = false) {
+        newFile(path, discardChanges = false) {
             if (hasAndroidFileBridge()) {
-                const result = nativeResult(window.LokaAndroid.newProjectFile());
+                const result = nativeResult(window.LokaAndroid.newProjectFile(path));
                 return Promise.resolve({text: "", cursor: 0, ...result});
             }
             return post("files/new", {
-                path: "untitled",
+                path,
                 discard_changes: discardChanges
             });
         },
