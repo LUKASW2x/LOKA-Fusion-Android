@@ -1246,3 +1246,144 @@
     .loka-dialog { animation: none; }
     .loka-dialog-button:active { transform: none; }
 }
+
+
+/* LOKA FILE TRANSFER — selection bar, selection marks and progress dialog */
+.file-action-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    border-bottom: 1px solid rgba(201, 164, 92, 0.2);
+    background: rgba(167, 139, 250, 0.06);
+    direction: ltr;
+}
+
+.file-action-bar[hidden] {
+    display: none;
+}
+
+.file-action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    color: #C9A45C;
+    background: #17171F;
+    border: 1px solid rgba(201, 164, 92, 0.35);
+    border-radius: 10px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.file-action-btn:disabled {
+    opacity: 0.38;
+    cursor: default;
+}
+
+.file-action-btn:focus-visible {
+    outline: 2px solid #A78BFA;
+    outline-offset: 2px;
+}
+
+.file-action-btn:active:not(:disabled) {
+    color: #A78BFA;
+    background: rgba(167, 139, 250, 0.14);
+}
+
+.file-action-count,
+.file-action-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 28px;
+    justify-content: center;
+    color: #E8E1D5;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.file-action-chip {
+    color: #A78BFA;
+}
+
+.file-select-box {
+    display: none;
+    flex: 0 0 22px;
+    width: 22px;
+    height: 22px;
+    box-sizing: border-box;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid rgba(201, 164, 92, 0.55);
+    border-radius: 6px;
+    background: transparent;
+}
+
+.file-tree.is-selecting .file-select-box {
+    display: inline-flex;
+}
+
+#editor .file-tree-item.is-selected {
+    background: rgba(167, 139, 250, 0.16);
+}
+
+.file-tree-item.is-selected .file-select-box {
+    background: #C9A45C;
+    border-color: #C9A45C;
+}
+
+.file-tree-item.is-selected .file-select-box::after {
+    content: "";
+    width: 5px;
+    height: 10px;
+    border: solid #0B0B10;
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg) translate(-1px, -1px);
+}
+
+.file-tree-item.is-cut {
+    opacity: 0.5;
+}
+
+.loka-dialog-message {
+    white-space: pre-line;
+}
+
+.file-transfer-current {
+    min-height: 1.8em;
+}
+
+.file-transfer-bar {
+    height: 10px;
+    margin: 4px 0 12px;
+    overflow: hidden;
+    border: 1px solid rgba(201, 164, 92, 0.3);
+    border-radius: 999px;
+    background: #0D0D13;
+}
+
+.file-transfer-fill {
+    width: 0;
+    height: 100%;
+    background: linear-gradient(90deg, #C9A45C, #A78BFA);
+    transition: width 0.25s ease;
+}
+
+.file-transfer-stats {
+    margin: 0 0 16px;
+    color: #9995A3;
+    font-size: 13px;
+}
+
+.loka-dialog-button:disabled {
+    opacity: 0.45;
+    cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .file-transfer-fill { transition: none; }
+}

@@ -21,12 +21,31 @@ class MainActivity : Activity() {
 
     private lateinit var webView: WebView
     private var folderPickerPending = false
+    @Volatile
     private var currentProjectFile: String? = null
 
     companion object {
         private const val REQUEST_PROJECT_FOLDER = 4101
         private const val PREFS_NAME = "loka_project_storage"
         private const val PREF_TREE_URI = "project_tree_uri"
+
+        @Volatile
+        private var sharedTransferManager: FileTransferManager? = null
+    }
+
+    // One process-wide manager so a running transfer survives Activity re-creation.
+    private fun transferManager(): FileTransferManager = synchronized(MainActivity::class.java) {
+        sharedTransferManager
+            ?: FileTransferManager(applicationContext.contentResolver).also { sharedTransferManager = it }
+    }
+
+    private fun remapOpenFile(oldPath: String, newPath: String) {
+        val open = currentProjectFile ?: return
+        currentProjectFile = when {
+            open == oldPath -> newPath
+            open.startsWith("$oldPath/") -> newPath + open.removePrefix(oldPath)
+            else -> open
+        }
     }
 
     private data class ProjectDocument(val documentId: String, val uri: Uri, val name: String, val mimeType: String)
@@ -472,6 +491,38 @@ class MainActivity : Activity() {
                     .filter { it.isNotEmpty() }.joinToString("/")
                 JSONObject().put("success", true)
                     .put("saved_path", currentProjectFile).toString()
+            } catch (error: Exception) { resultError(error) }
+        }
+
+        @JavascriptInterface
+        fun startFileTransfer(operation: String, sourcePathsJson: String, destinationPath: String): String {
+            return try {
+                val array = JSONArray(sourcePathsJson)
+                val sources = (0 until array.length()).map { array.getString(it) }
+                transferManager().start(
+                    selectedTreeUri(), operation, sources, destinationPath
+                ) { oldPath, newPath -> remapOpenFile(oldPath, newPath) }.toString()
+            } catch (error: Exception) { resultError(error) }
+        }
+
+        @JavascriptInterface
+        fun getFileTransferStatus(jobId: String): String {
+            return try {
+                transferManager().status(jobId).toString()
+            } catch (error: Exception) { resultError(error) }
+        }
+
+        @JavascriptInterface
+        fun cancelFileTransfer(jobId: String): String {
+            return try {
+                transferManager().cancel(jobId).toString()
+            } catch (error: Exception) { resultError(error) }
+        }
+
+        @JavascriptInterface
+        fun getActiveFileTransfer(): String {
+            return try {
+                transferManager().active().toString()
             } catch (error: Exception) { resultError(error) }
         }
     }

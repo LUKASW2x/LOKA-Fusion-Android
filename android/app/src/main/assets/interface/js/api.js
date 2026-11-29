@@ -201,6 +201,50 @@
             ));
         },
 
+        startTransfer(operation, paths, destination = "") {
+            if (hasAndroidFileBridge() &&
+                typeof window.LokaAndroid.startFileTransfer === "function") {
+                return Promise.resolve(nativeResult(
+                    window.LokaAndroid.startFileTransfer(
+                        operation, JSON.stringify(paths), destination
+                    )
+                ));
+            }
+            return Promise.reject(new Error(
+                "Copy and move are currently available through Android project storage only"
+            ));
+        },
+
+        getTransferStatus(jobId) {
+            if (hasAndroidFileBridge() &&
+                typeof window.LokaAndroid.getFileTransferStatus === "function") {
+                return Promise.resolve(nativeResult(
+                    window.LokaAndroid.getFileTransferStatus(jobId)
+                ));
+            }
+            return Promise.reject(new Error("File transfer bridge is unavailable"));
+        },
+
+        cancelTransfer(jobId) {
+            if (hasAndroidFileBridge() &&
+                typeof window.LokaAndroid.cancelFileTransfer === "function") {
+                return Promise.resolve(nativeResult(
+                    window.LokaAndroid.cancelFileTransfer(jobId)
+                ));
+            }
+            return Promise.reject(new Error("File transfer bridge is unavailable"));
+        },
+
+        getActiveTransfer() {
+            if (hasAndroidFileBridge() &&
+                typeof window.LokaAndroid.getActiveFileTransfer === "function") {
+                return Promise.resolve(nativeResult(
+                    window.LokaAndroid.getActiveFileTransfer()
+                ));
+            }
+            return Promise.resolve({active: false});
+        },
+
         getTerminalState() {
             if (hasAndroidFileBridge()) {
                 return Promise.resolve({cwd: ""});

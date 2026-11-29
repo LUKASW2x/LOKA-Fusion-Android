@@ -42,6 +42,7 @@
                         <button id="file-tree-refresh" type="button"
                                 aria-label="Refresh files">↻</button>
                     </div>
+                    <div id="file-action-bar" class="file-action-bar" role="toolbar" hidden></div>
                     <div id="file-tree-path" class="file-tree-path" dir="ltr">.</div>
                     <div id="file-tree" class="file-tree" role="tree">
                         <p class="file-tree-loading">جارٍ تحميل الملفات...</p>
@@ -955,6 +956,341 @@
 let currentDirectory = ".";
 let activeFileEntryMenu = null;
 
+/* LOKA FILE TRANSFER — multi-select, clipboard, copy / cut / paste */
+const fileActionBar = document.getElementById("file-action-bar");
+let selectionMode = false;
+const selectedEntries = new Map();
+let fileClipboard = null;
+let transferInProgress = false;
+
+function fileIcon(name) {
+    const shapes = {
+        copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
+        cut: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>',
+        paste: '<rect x="8" y="2" width="8" height="4" rx="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
+        select: '<path d="m9 11 3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+        close: '<path d="M18 6 6 18M6 6l12 12"/>'
+    };
+    return '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" ' +
+        'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ' +
+        'focusable="false">' + (shapes[name] || "") + '</svg>';
+}
+
+function entryRef(entry) {
+    return {path: entry.path, name: entry.name, is_directory: !!entry.is_directory};
+}
+
+function refreshSelectionMarks() {
+    const cutEntries = fileClipboard && fileClipboard.operation === "cut"
+        ? fileClipboard.entries : [];
+    document.querySelectorAll("#file-tree .file-tree-item[data-path]").forEach(button => {
+        const path = button.dataset.path;
+        const selected = selectedEntries.has(path);
+        button.classList.toggle("is-selected", selected);
+        button.classList.toggle("is-cut", cutEntries.some(
+            item => path === item.path || path.startsWith(item.path + "/")
+        ));
+        const box = button.querySelector(".file-select-box");
+        if (box) box.setAttribute("aria-checked", String(selected));
+    });
+}
+
+function setSelectionMode(enabled) {
+    selectionMode = enabled;
+    if (!enabled) selectedEntries.clear();
+    const tree = document.getElementById("file-tree");
+    if (tree) tree.classList.toggle("is-selecting", selectionMode);
+    refreshSelectionMarks();
+    updateFileActionBar();
+}
+
+function toggleEntrySelection(entry) {
+    if (selectedEntries.has(entry.path)) {
+        selectedEntries.delete(entry.path);
+    } else {
+        selectedEntries.set(entry.path, entryRef(entry));
+    }
+    refreshSelectionMarks();
+    updateFileActionBar();
+}
+
+function setFileClipboard(operation, entries) {
+    if (!entries || entries.length === 0) return;
+    fileClipboard = {operation, entries: entries.map(entryRef)};
+    message.textContent = language === "ar"
+        ? (operation === "cut" ? "تم قص " : "تم نسخ ") + entries.length + " — اختر مكان اللصق"
+        : (operation === "cut" ? "Cut " : "Copied ") + entries.length + " — choose where to paste";
+    setSelectionMode(false);
+}
+
+function clearFileClipboard() {
+    fileClipboard = null;
+    setSelectionMode(false);
+}
+
+function updateFileActionBar() {
+    if (!fileActionBar) return;
+    const visible = selectionMode || !!fileClipboard;
+    fileActionBar.hidden = !visible;
+    fileActionBar.replaceChildren();
+    if (!visible) return;
+
+    const ar = language === "ar";
+    const addButton = (icon, label, disabled, onClick) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "file-action-btn";
+        button.innerHTML = fileIcon(icon);
+        button.title = label;
+        button.setAttribute("aria-label", label);
+        button.disabled = !!disabled || transferInProgress;
+        button.addEventListener("click", onClick);
+        fileActionBar.appendChild(button);
+    };
+
+    if (selectionMode) {
+        const count = document.createElement("span");
+        count.className = "file-action-count";
+        count.textContent = String(selectedEntries.size);
+        count.setAttribute("aria-label", ar ? "عدد العناصر المحددة" : "Selected items");
+        fileActionBar.appendChild(count);
+        addButton("copy", ar ? "نسخ" : "Copy", selectedEntries.size === 0,
+            () => setFileClipboard("copy", Array.from(selectedEntries.values())));
+        addButton("cut", ar ? "قص" : "Cut", selectedEntries.size === 0,
+            () => setFileClipboard("cut", Array.from(selectedEntries.values())));
+    }
+
+    if (fileClipboard) {
+        const chip = document.createElement("span");
+        chip.className = "file-action-chip";
+        chip.innerHTML = fileIcon(fileClipboard.operation === "cut" ? "cut" : "copy");
+        chip.append(String(fileClipboard.entries.length));
+        chip.title = ar ? "الحافظة" : "Clipboard";
+        fileActionBar.appendChild(chip);
+        addButton("paste", ar ? "لصق هنا" : "Paste here", false,
+            () => pasteFileClipboard(currentDirectory));
+    }
+
+    addButton("close", ar ? "إغلاق وإلغاء الحافظة" : "Close and clear clipboard", false,
+        () => clearFileClipboard());
+}
+
+function remapOpenFilePath(oldPath, newPath) {
+    if (!currentOpenFilePath) return;
+    if (currentOpenFilePath === oldPath || currentOpenFilePath.startsWith(oldPath + "/")) {
+        currentOpenFilePath = newPath + currentOpenFilePath.slice(oldPath.length);
+        pathInput.value = currentOpenFilePath;
+        const title = document.querySelector(".editor-file-name");
+        if (title) {
+            title.textContent = currentOpenFilePath;
+            title.title = currentOpenFilePath;
+        }
+    }
+}
+
+function createTransferView(operation) {
+    const ar = language === "ar";
+    const overlay = document.createElement("div");
+    overlay.className = "loka-dialog-backdrop";
+    overlay.dir = ar ? "rtl" : "ltr";
+
+    const panel = document.createElement("section");
+    panel.className = "loka-dialog file-transfer-dialog";
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-modal", "true");
+    panel.setAttribute("aria-live", "polite");
+
+    const title = document.createElement("h2");
+    title.className = "loka-dialog-title";
+    title.textContent = operation === "move"
+        ? (ar ? "جارٍ نقل العناصر" : "Moving items")
+        : (ar ? "جارٍ نسخ العناصر" : "Copying items");
+
+    const current = document.createElement("p");
+    current.className = "loka-dialog-message file-transfer-current";
+    current.dir = "auto";
+
+    const bar = document.createElement("div");
+    bar.className = "file-transfer-bar";
+    bar.setAttribute("role", "progressbar");
+    bar.setAttribute("aria-valuemin", "0");
+    bar.setAttribute("aria-valuemax", "100");
+    bar.setAttribute("aria-valuenow", "0");
+    const fill = document.createElement("div");
+    fill.className = "file-transfer-fill";
+    bar.appendChild(fill);
+
+    const stats = document.createElement("p");
+    stats.className = "file-transfer-stats";
+
+    const actions = document.createElement("div");
+    actions.className = "loka-dialog-actions";
+    const cancelButton = document.createElement("button");
+    cancelButton.type = "button";
+    cancelButton.className = "loka-dialog-button loka-dialog-cancel";
+    cancelButton.textContent = "×";
+    cancelButton.title = ar ? "إلغاء العملية" : "Cancel transfer";
+    cancelButton.setAttribute("aria-label", cancelButton.title);
+    actions.appendChild(cancelButton);
+
+    panel.append(title, current, bar, stats, actions);
+    overlay.appendChild(panel);
+    document.body.appendChild(overlay);
+
+    const phaseLabels = ar
+        ? {scanning: "فحص العناصر", copying: "نسخ الملفات", verifying: "التحقق من الملفات", removing: "إكمال النقل"}
+        : {scanning: "Scanning", copying: "Copying files", verifying: "Verifying files", removing: "Finishing move"};
+
+    return {
+        attach(jobId) {
+            cancelButton.addEventListener("click", async () => {
+                cancelButton.disabled = true;
+                try {
+                    await window.LokaAPI.cancelTransfer(jobId);
+                } catch (_) {
+                    // The status poll reports the final state.
+                }
+            });
+        },
+        update(status) {
+            const percent = Math.round((status.progress || 0) * 100);
+            fill.style.width = percent + "%";
+            bar.setAttribute("aria-valuenow", String(percent));
+            current.textContent = status.current || "";
+            const phase = status.cancel_requested
+                ? (ar ? "جارٍ الإلغاء…" : "Cancelling…")
+                : (phaseLabels[status.phase] || "");
+            stats.textContent = phase + " · " + (status.done_files || 0) + "/" +
+                (status.total_files || 0) + " · " + percent + "%";
+            if (status.cancel_requested) cancelButton.disabled = true;
+        },
+        close() {
+            overlay.remove();
+        }
+    };
+}
+
+async function runFileTransfer(operation, entries, destination, resumeStatus = null) {
+    if (transferInProgress) return;
+    transferInProgress = true;
+    updateFileActionBar();
+    const ar = language === "ar";
+    const view = createTransferView(operation);
+    let finalStatus = null;
+
+    try {
+        let status = resumeStatus;
+        if (!status) {
+            status = await window.LokaAPI.startTransfer(
+                operation,
+                entries.map(item => item.path),
+                destination === "." ? "" : destination
+            );
+        }
+        view.attach(status.job_id);
+        while (true) {
+            view.update(status);
+            if (status.state === "done" || status.state === "cancelled" || status.state === "failed") break;
+            await new Promise(resolve => window.setTimeout(resolve, 350));
+            status = await window.LokaAPI.getTransferStatus(status.job_id);
+        }
+        finalStatus = status;
+    } catch (error) {
+        view.close();
+        transferInProgress = false;
+        updateFileActionBar();
+        message.textContent = (ar ? "تعذر تنفيذ العملية: " : "Transfer error: ") +
+            (error.message || String(error));
+        try { await loadFileDirectory(currentDirectory); } catch (_) { /* shown by loader */ }
+        return;
+    }
+
+    view.close();
+    transferInProgress = false;
+    await finishFileTransfer(operation, finalStatus);
+}
+
+async function finishFileTransfer(operation, status) {
+    const ar = language === "ar";
+    const results = Array.isArray(status.results) ? status.results : [];
+    const byStatus = name => results.filter(item => item.status === name);
+    const done = byStatus("done");
+    const failed = byStatus("failed");
+    const cancelled = byStatus("cancelled");
+    const leftovers = results.filter(item => Array.isArray(item.leftover) && item.leftover.length > 0);
+    const baseName = path => String(path).split("/").pop();
+
+    if (operation === "move") {
+        for (const item of done) {
+            if (item.source_removed && item.dest_path) remapOpenFilePath(item.source, item.dest_path);
+        }
+        if (fileClipboard && fileClipboard.operation === "cut") {
+            const doneSources = new Set(done.map(item => item.source));
+            const remaining = fileClipboard.entries.filter(item => !doneSources.has(item.path));
+            fileClipboard = remaining.length > 0 ? {operation: "cut", entries: remaining} : null;
+        }
+    }
+    setSelectionMode(false);
+
+    const verb = operation === "move"
+        ? (ar ? "نقل" : "moved") : (ar ? "نسخ" : "copied");
+    const issues = failed.length > 0 || cancelled.length > 0 || leftovers.length > 0 ||
+        status.state === "failed" || status.state === "cancelled";
+
+    if (status.state === "failed" && done.length === 0) {
+        message.textContent = (ar ? "فشلت العملية: " : "Transfer failed: ") + (status.message || "");
+    } else if (status.state === "cancelled") {
+        message.textContent = ar
+            ? `أُلغيت العملية. اكتمل ${done.length} عنصر، ولم يتغير المصدر في الباقي.`
+            : `Transfer cancelled. ${done.length} item(s) completed; the rest were left unchanged.`;
+    } else {
+        message.textContent = ar
+            ? `تم ${verb} ${done.length} عنصر بعد التحقق.`
+            : `${done.length} item(s) ${verb} and verified.`;
+    }
+
+    try { await loadFileDirectory(currentDirectory); } catch (_) { /* shown by loader */ }
+
+    if (issues) {
+        const lines = [];
+        for (const item of failed.concat(cancelled).slice(0, 6)) {
+            lines.push("• " + baseName(item.source) + ": " + item.message);
+        }
+        for (const item of leftovers.slice(0, 4)) {
+            lines.push("• " + baseName(item.source) + ": " +
+                (ar ? "بقيت عناصر في المصدر لأنها تغيّرت أو تعذر حذفها." : "some source items were kept (changed or not deletable)."));
+        }
+        if (status.state === "failed" && status.message) lines.push("• " + status.message);
+        if (lines.length > 0) {
+            await showLokaDialog({
+                title: ar ? "اكتملت العملية مع ملاحظات" : "Transfer finished with notes",
+                message: lines.join("\n") + "\n" + (ar
+                    ? "لم يُحذف أي مصدر قبل التحقق من نسخته."
+                    : "No source was deleted before its copy was verified."),
+                confirmLabel: ar ? "موافق" : "OK",
+                confirmIcon: "✓"
+            });
+        }
+    }
+}
+
+async function pasteFileClipboard(destination) {
+    if (!fileClipboard || transferInProgress) return;
+    const operation = fileClipboard.operation === "cut" ? "move" : "copy";
+    await runFileTransfer(operation, fileClipboard.entries.slice(), destination);
+}
+
+async function attachActiveFileTransfer() {
+    try {
+        const status = await window.LokaAPI.getActiveTransfer();
+        if (status && status.active === true) {
+            await runFileTransfer(status.operation, [], "", status);
+        }
+    } catch (_) {
+        // No running transfer, or the Android bridge is unavailable.
+    }
+}
+
 function closeFileEntryMenu() {
     if (activeFileEntryMenu) {
         activeFileEntryMenu.remove();
@@ -1063,11 +1399,46 @@ function showFileEntryMenu(entry, anchor) {
         }
     ];
 
+    const transferTargets = () => (selectionMode && selectedEntries.has(entry.path))
+        ? Array.from(selectedEntries.values())
+        : [entryRef(entry)];
+    actions.push(
+        {
+            svg: "select",
+            label: language === "ar" ? "تحديد متعدد" : "Select",
+            run: async () => {
+                if (!selectionMode) setSelectionMode(true);
+                toggleEntrySelection(entry);
+            }
+        },
+        {
+            svg: "copy",
+            label: language === "ar" ? "نسخ" : "Copy",
+            run: async () => setFileClipboard("copy", transferTargets())
+        },
+        {
+            svg: "cut",
+            label: language === "ar" ? "قص" : "Cut",
+            run: async () => setFileClipboard("cut", transferTargets())
+        }
+    );
+    if (entry.is_directory && fileClipboard) {
+        actions.push({
+            svg: "paste",
+            label: language === "ar" ? "لصق داخل المجلد" : "Paste into folder",
+            run: async () => pasteFileClipboard(entry.path)
+        });
+    }
+
     for (const action of actions) {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "file-entry-action";
-        button.textContent = action.icon;
+        if (action.svg) {
+            button.innerHTML = fileIcon(action.svg);
+        } else {
+            button.textContent = action.icon;
+        }
         button.title = action.label;
         button.setAttribute("aria-label", action.label);
         button.addEventListener("click", async event => {
@@ -1080,8 +1451,8 @@ function showFileEntryMenu(entry, anchor) {
 
     document.body.appendChild(menu);
     const rect = anchor.getBoundingClientRect();
-    const menuWidth = 112;
-    const menuHeight = 52;
+    const menuWidth = menu.offsetWidth || 112;
+    const menuHeight = menu.offsetHeight || 52;
     menu.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - menuWidth - 8))}px`;
     menu.style.top = `${Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - menuHeight - 8))}px`;
     activeFileEntryMenu = menu;
@@ -1179,7 +1550,20 @@ async function loadFileDirectory(directory = currentDirectory) {
                 label.className = "file-tree-label";
                 label.textContent = entry.name;
 
-                button.append(icon, label);
+                const selectBox = document.createElement("span");
+                selectBox.className = "file-select-box";
+                selectBox.setAttribute("role", "checkbox");
+                selectBox.setAttribute("aria-checked", "false");
+                selectBox.setAttribute("aria-label", language === "ar" ? "تحديد العنصر" : "Select item");
+                selectBox.addEventListener("pointerdown", event => event.stopPropagation());
+                selectBox.addEventListener("click", event => {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    toggleEntrySelection(entry);
+                });
+                button.dataset.path = entry.path;
+
+                button.append(selectBox, icon, label);
                 row.appendChild(button);
 
                 if (entry.is_directory) {
@@ -1212,6 +1596,7 @@ async function loadFileDirectory(directory = currentDirectory) {
                             children.replaceChildren();
                             renderEntries(nested.entries, children);
                             children.dataset.loaded = "true";
+                            refreshSelectionMarks();
                         } catch (error) {
                             children.textContent =
                                 "تعذر تحميل المجلد: " +
@@ -1254,6 +1639,7 @@ async function loadFileDirectory(directory = currentDirectory) {
         }
 
         renderEntries(result.entries, tree);
+        refreshSelectionMarks();
     } catch (error) {
         tree.textContent = "تعذر تحميل الملفات: " +
             (error.message || "خطأ غير معروف");
@@ -1268,6 +1654,9 @@ if (fileTreeRefresh) {
         loadFileDirectory();
     });
 }
+
+updateFileActionBar();
+attachActiveFileTransfer();
 
 
 /* LOKA FILE DRAWER CONTROLS */

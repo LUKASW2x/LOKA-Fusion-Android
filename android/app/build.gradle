@@ -19,6 +19,15 @@ android {
         }
     }
 
+    buildTypes {
+        // TEST-ONLY (branch feature/file-manager-test-app): installs side by side
+        // with the stable app. Do NOT merge this block into main.
+        debug {
+            applicationIdSuffix '.test'
+            versionNameSuffix '-test'
+        }
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
