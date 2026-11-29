@@ -49,12 +49,40 @@
         });
     }
 
+    function hasAndroidFileBridge() {
+        const bridge = window.LokaAndroid;
+        return !!bridge &&
+            typeof bridge.listProjectFiles === "function" &&
+            typeof bridge.readProjectFile === "function" &&
+            typeof bridge.saveProjectFile === "function";
+    }
+
+    function nativeResult(raw) {
+        let result;
+        try {
+            result = typeof raw === "string" ? JSON.parse(raw) : raw;
+        } catch (_) {
+            throw new Error("Invalid response from Android file bridge");
+        }
+
+        if (!result || result.success !== true) {
+            throw new Error(result?.message || "Android file operation failed");
+        }
+        return result;
+    }
+
     const LokaAPI = {
         health() {
+            if (hasAndroidFileBridge()) {
+                return Promise.resolve({status: "ok", platform: "android"});
+            }
             return request("health");
         },
 
         getEditorState() {
+            if (hasAndroidFileBridge()) {
+                return Promise.resolve({text: "", cursor: 0});
+            }
             return request("editor/state");
         },
 
@@ -83,17 +111,42 @@
         },
 
         openFile(path, discardChanges = false) {
+            if (hasAndroidFileBridge()) {
+                return Promise.resolve(nativeResult(
+                    window.LokaAndroid.readProjectFile(path)
+                ));
+            }
             return post("files/open", {
                 path,
                 discard_changes: discardChanges
             });
         },
 
-        saveFile(path = null) {
+        saveFile(path = null, content = "") {
+            if (hasAndroidFileBridge()) {
+                return Promise.resolve(nativeResult(
+                    window.LokaAndroid.saveProjectFile(path || "", content)
+                ));
+            }
             return post("files/save", {path});
         },
 
+        saveFileAs(path, content = "") {
+            if (hasAndroidFileBridge()) {
+                return Promise.resolve(nativeResult(
+                    window.LokaAndroid.saveProjectFileAs(path || "", content)
+                ));
+            }
+            return Promise.reject(new Error(
+                "Save As is currently available through Android project storage only"
+            ));
+        },
+
         newFile(discardChanges = false) {
+            if (hasAndroidFileBridge()) {
+                const result = nativeResult(window.LokaAndroid.newProjectFile());
+                return Promise.resolve({text: "", cursor: 0, ...result});
+            }
             return post("files/new", {
                 path: "untitled",
                 discard_changes: discardChanges
@@ -106,11 +159,30 @@
             return post("terminal/stop");
         },
         listFiles(path = ".") {
+            if (hasAndroidFileBridge()) {
+                return Promise.resolve(nativeResult(
+                    window.LokaAndroid.listProjectFiles(path)
+                ));
+            }
             const query = new URLSearchParams({path});
             return request(`files/list?${query.toString()}`);
         },
 
+        createDirectory(path) {
+            if (hasAndroidFileBridge()) {
+                return Promise.resolve(nativeResult(
+                    window.LokaAndroid.createProjectDirectory(path)
+                ));
+            }
+            return Promise.reject(new Error(
+                "Folder creation is currently available through Android project storage only"
+            ));
+        },
+
         getTerminalState() {
+            if (hasAndroidFileBridge()) {
+                return Promise.resolve({cwd: ""});
+            }
             return request("terminal/state");
         }
     };

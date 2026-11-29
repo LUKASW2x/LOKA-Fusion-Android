@@ -25,6 +25,7 @@
                 <div class="explorer-actions">
                     <button id="open-file" type="button" data-i18n="open">فتح</button>
                     <button id="new-file" type="button" data-i18n="new">ملف جديد</button>
+                    <button id="create-folder" type="button" data-i18n="createFolder">مجلد جديد</button>
                     <button id="choose-project-folder" type="button" data-i18n="chooseProjectFolder">اختيار مجلد المشروع</button>
                 </div>
 
@@ -130,9 +131,15 @@
         throw new Error("LOKA topbar integration elements are missing");
     }
 
+    const saveAsButton = document.createElement("button");
+    saveAsButton.id = "save-file-as";
+    saveAsButton.type = "button";
+    saveAsButton.dataset.i18n = "saveAs";
+    saveAsButton.textContent = "حفظ باسم";
+
     const editorControls = document.createElement("div");
     editorControls.className = "topbar-editor-controls";
-    editorControls.append(fileNameElement, saveButton);
+    editorControls.append(fileNameElement, saveButton, saveAsButton);
     topbar.insertBefore(editorControls, topbarActions);
 
     function showScreen(name) {
@@ -172,7 +179,9 @@
             open: "فتح",
             new: "ملف جديد",
             chooseProjectFolder: "اختيار مجلد المشروع",
+            createFolder: "مجلد جديد",
             save: "حفظ",
+            saveAs: "حفظ باسم",
             editorStatus: "حالة المحرر",
             terminalTitle: "الطرفية",
             terminalDescription: "نفّذ أوامر Linux داخل بيئة Termux.",
@@ -196,7 +205,9 @@
             open: "Open",
             new: "New file",
             chooseProjectFolder: "Choose project folder",
+            createFolder: "New folder",
             save: "Save",
+            saveAs: "Save As",
             editorStatus: "Editor status",
             terminalTitle: "Terminal",
             terminalDescription: "Run Linux commands in your Termux environment.",
@@ -252,10 +263,18 @@
     const status = document.getElementById("editor-status");
     const message = document.getElementById("file-message");
     const pathInput = document.getElementById("file-path");
+    let currentOpenFilePath = null;
 
     const editor = new window.LokaEditor(window.LokaAPI);
     const gutter = document.getElementById("editor-gutter");
     editor.attach(input, status, gutter);
+
+    function confirmDiscardUnsavedChanges() {
+        if (input.value === editor.savedText) return true;
+        return window.confirm(language === "ar"
+            ? "لديك تعديلات غير محفوظة. هل تريد المتابعة والتخلص منها؟"
+            : "You have unsaved changes. Continue and discard them?");
+    }
 
     // LOKA Fusion: direct Python execution
     const pythonRunButton = document.createElement("button");
@@ -579,14 +598,18 @@
                 return;
             }
 
+            if (!confirmDiscardUnsavedChanges()) return;
+
             try {
                 const result = await runAction(
                     () => window.LokaAPI.openFile(path),
                     "File opened"
                 );
 
+                currentOpenFilePath = result.path || path;
+                pathInput.value = currentOpenFilePath;
                 document.querySelector(".editor-file-name").textContent =
-                    path;
+                    currentOpenFilePath;
 
                 showScreen("editor");
                 input.focus();
@@ -599,30 +622,73 @@
     document.getElementById("save-file")
         .addEventListener("click", async () => {
             try {
+                const targetPath = currentOpenFilePath || pathInput.value.trim();
+                if (!targetPath) {
+                    message.textContent = language === "ar"
+                        ? "اكتب اسم الملف أو مساره أولاً."
+                        : "Enter a file name or path first.";
+                    pathInput.focus();
+                    return;
+                }
+
                 const result = await runAction(
-                    () => window.LokaAPI.saveFile(),
+                    () => window.LokaAPI.saveFile(targetPath, input.value),
                     "File saved"
                 );
 
                 if (result.saved_path) {
+                    currentOpenFilePath = result.saved_path;
+                    pathInput.value = result.saved_path;
                     document.querySelector(".editor-file-name").textContent =
                         result.saved_path;
+                    editor.markSaved();
+                    await loadFileDirectory(currentDirectory);
                 }
             } catch (_) {
                 // Error is displayed by runAction.
             }
         });
 
+    saveAsButton.addEventListener("click", async () => {
+        const targetPath = pathInput.value.trim();
+        if (!targetPath) {
+            message.textContent = language === "ar"
+                ? "اكتب الاسم أو المسار الجديد في حقل مسار الملف."
+                : "Enter the new name or path in the file path field.";
+            pathInput.focus();
+            return;
+        }
+
+        try {
+            const result = await runAction(
+                () => window.LokaAPI.saveFileAs(targetPath, input.value),
+                "File saved as a new copy"
+            );
+            currentOpenFilePath = result.saved_path;
+            pathInput.value = result.saved_path;
+            document.querySelector(".editor-file-name").textContent = result.saved_path;
+            editor.markSaved();
+            await loadFileDirectory(currentDirectory);
+        } catch (_) {
+            // The error is displayed by runAction; an existing destination is never overwritten.
+        }
+    });
+
     document.getElementById("new-file")
         .addEventListener("click", async () => {
+            if (!confirmDiscardUnsavedChanges()) return;
+
             try {
                 await runAction(
                     () => window.LokaAPI.newFile(false),
                     "New document created"
                 );
 
+                currentOpenFilePath = null;
+                pathInput.value = "";
                 document.querySelector(".editor-file-name").textContent =
                     "untitled";
+                editor.applyState({text: "", cursor: 0});
 
                 showScreen("editor");
                 input.focus();
@@ -632,11 +698,33 @@
         });
 
 
+    document.getElementById("create-folder")
+        .addEventListener("click", async () => {
+            const folderPath = pathInput.value.trim();
+            if (!folderPath) {
+                message.textContent = language === "ar"
+                    ? "اكتب اسم المجلد أو مساره أولاً."
+                    : "Enter a folder name or path first.";
+                pathInput.focus();
+                return;
+            }
+
+            try {
+                await runAction(
+                    () => window.LokaAPI.createDirectory(folderPath),
+                    language === "ar" ? "تم إنشاء المجلد" : "Folder created"
+                );
+                await loadFileDirectory(currentDirectory);
+            } catch (_) {
+                // Error is displayed by runAction.
+            }
+        });
+
     // Android Storage Access Framework: project folder selection test.
     const chooseProjectFolderButton =
         document.getElementById("choose-project-folder");
 
-    window.onLokaFolderPicked = (result) => {
+    window.onLokaFolderPicked = async (result) => {
         if (chooseProjectFolderButton) {
             chooseProjectFolderButton.disabled = false;
         }
@@ -662,11 +750,17 @@
 
             message.textContent = verified
                 ? (language === "ar"
-                    ? "نجح الاختبار: تم اختيار المجلد وحفظ صلاحية الوصول إليه."
-                    : "Test passed: folder selected and access permission saved.")
+                    ? "تم اختيار مجلد المشروع وربطه بمستكشف الملفات."
+                    : "Project folder selected and connected to the file explorer.")
                 : (language === "ar"
                     ? "لم نتمكن من التحقق من حفظ صلاحية المجلد."
                     : "Could not verify the saved folder permission.");
+
+            if (verified) {
+                currentOpenFilePath = null;
+                pathInput.value = "";
+                await loadFileDirectory(".");
+            }
         } catch (error) {
             message.textContent = (language === "ar"
                 ? "حدث خطأ أثناء التحقق: "
@@ -793,14 +887,18 @@ async function loadFileDirectory(directory = currentDirectory) {
                     });
                 } else {
                     button.addEventListener("click", async () => {
+                        if (!confirmDiscardUnsavedChanges()) return;
+
                         try {
                             const state = await window.LokaAPI.openFile(entry.path);
                             editor.applyState(state);
+                            currentOpenFilePath = state.path || entry.path;
+                            pathInput.value = currentOpenFilePath;
 
                             const fileName = document.querySelector(".editor-file-name");
                             if (fileName) {
-                                fileName.textContent = entry.path;
-                                fileName.title = entry.path;
+                                fileName.textContent = currentOpenFilePath;
+                                fileName.title = currentOpenFilePath;
                             }
 
                             showScreen("editor");
