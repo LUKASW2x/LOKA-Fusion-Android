@@ -16,7 +16,9 @@
       confirmDelete:"هل تريد حذف العنصر المحدد؟ لا يمكن التراجع عن الحذف.",
       noSelection:"حدد عنصرًا أولاً.", done:"تمت العملية بنجاح", working:"جارٍ تنفيذ العملية…",
       back:"رجوع", sort:"ترتيب", chooseProject:"اختيار مجلد المشروع",
-      noResults:"لا توجد نتائج مطابقة", unknown:"غير معروف"},
+      noResults:"لا توجد نتائج مطابقة", unknown:"غير معروف",
+      conflictTitle:"يوجد عنصر بالاسم نفسه", conflictMessage:"يوجد عنصر أو أكثر بالاسم نفسه في مجلد الوجهة. يمكنك الاحتفاظ بالنسختين باسمين مختلفين، أو إلغاء العملية.",
+      keepBoth:"الاحتفاظ بالاثنين", conflictCancelled:"تم إلغاء عملية اللصق."},
     en: {title:"File Manager", search:"Search files…", refresh:"Refresh", folder:"New folder",
       file:"New file", rename:"Rename", del:"Delete", copy:"Copy", cut:"Cut", paste:"Paste",
       list:"List", grid:"Grid", details:"Details", name:"Name", type:"Type",
@@ -27,7 +29,9 @@
       confirmDelete:"Delete the selected item? This cannot be undone.",
       noSelection:"Select an item first.", done:"Operation completed", working:"Working…",
       back:"Back", sort:"Sort", chooseProject:"Choose project folder",
-      noResults:"No matching results", unknown:"Unknown"}
+      noResults:"No matching results", unknown:"Unknown",
+      conflictTitle:"Name conflict detected", conflictMessage:"One or more items with the same name already exist in the destination. You can keep both under different names or cancel.",
+      keepBoth:"Keep both", conflictCancelled:"Paste operation cancelled."}
   };
   const t = key => (labels[document.documentElement.lang === "en" ? "en" : "ar"][key] || key);
   const el = (tag, cls, text) => {
@@ -257,6 +261,25 @@
       input.focus(); input.select();
     });
   }
+
+  function conflictDecision(conflicts) {
+    return new Promise(resolve => {
+      const overlay=el("div","lfm-modal-backdrop"), box=el("div","lfm-modal");
+      const heading=el("h3","",t("conflictTitle"));
+      const message=el("p","",t("conflictMessage") + " (" + conflicts.length + ")");
+      const actions=el("div","lfm-modal-actions");
+      const finish=value=>{overlay.remove();resolve(value);};
+      const keep=el("button","",t("keepBoth"));
+      const cancel=el("button","",t("cancel"));
+      keep.type=cancel.type="button";
+      keep.addEventListener("click",()=>finish("keep_both"));
+      cancel.addEventListener("click",()=>finish("cancel"));
+      actions.append(keep,cancel);
+      box.append(heading,message,actions); overlay.append(box); root.append(overlay);
+      keep.focus();
+    });
+  }
+
   async function create(kind) {
     const name = await modal(kind==="folder"?t("newFolder"):t("newFile"));
     if (!name) return;
@@ -288,6 +311,14 @@
   }
   async function paste() {
     if(!clipboard){status(t("noSelection"));return;}
+    const existingNames=new Set(entries.map(item=>String(item.name).toLocaleLowerCase()));
+    const conflicts=clipboard.items.filter(item=>existingNames.has(String(item.name).toLocaleLowerCase()));
+    if(conflicts.length) {
+      const decision=await conflictDecision(conflicts);
+      if(decision!=="keep_both") { status(t("conflictCancelled")); return; }
+      // The native transfer engine creates a unique "(2)", "(3)" name and never replaces
+      // an existing destination item. This explicit confirmation authorizes that behavior.
+    }
     try {
       busy=true; render(); status(t("working"));
       const start=await API().startTransfer(clipboard.operation==="cut"?"move":"copy",clipboard.items.map(x=>x.path),current==="."?"":current);
