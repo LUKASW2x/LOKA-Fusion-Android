@@ -39,3 +39,7 @@
 
 .lfm-sort{min-width:0;max-width:100%;padding:8px;border:1px solid var(--border-color,#3a4657);border-radius:10px;background:var(--input-bg,#0d121a);color:inherit;font:inherit}
 @media(max-width:560px){.lfm-toolbar{grid-template-columns:minmax(0,1fr) 78px repeat(4,34px)}.lfm-icon-button{width:34px;height:38px}}
+
+.lfm-header-actions{display:flex;align-items:center;gap:8px}
+.lfm-choose-project{min-height:40px;padding:8px 12px;border:1px solid var(--border-color,#3a4657);border-radius:11px;background:var(--button-bg,#202b3a);color:inherit;font:inherit;font-size:.82rem;cursor:pointer}
+@media(max-width:420px){.lfm-header{align-items:flex-start}.lfm-header-actions{flex-wrap:wrap;justify-content:flex-end}.lfm-choose-project{font-size:.75rem;padding:7px 9px}}

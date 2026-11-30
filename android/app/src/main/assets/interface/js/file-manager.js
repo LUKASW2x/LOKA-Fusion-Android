@@ -15,7 +15,8 @@
       newName:"الاسم", newFolder:"اسم المجلد الجديد", newFile:"اسم الملف الجديد",
       confirmDelete:"هل تريد حذف العنصر المحدد؟ لا يمكن التراجع عن الحذف.",
       noSelection:"حدد عنصرًا أولاً.", done:"تمت العملية بنجاح", working:"جارٍ تنفيذ العملية…",
-      back:"رجوع", sort:"ترتيب", noResults:"لا توجد نتائج مطابقة", unknown:"غير معروف"},
+      back:"رجوع", sort:"ترتيب", chooseProject:"اختيار مجلد المشروع",
+      noResults:"لا توجد نتائج مطابقة", unknown:"غير معروف"},
     en: {title:"File Manager", search:"Search files…", refresh:"Refresh", folder:"New folder",
       file:"New file", rename:"Rename", del:"Delete", copy:"Copy", cut:"Cut", paste:"Paste",
       list:"List", grid:"Grid", details:"Details", name:"Name", type:"Type",
@@ -25,7 +26,8 @@
       newName:"Name", newFolder:"New folder name", newFile:"New file name",
       confirmDelete:"Delete the selected item? This cannot be undone.",
       noSelection:"Select an item first.", done:"Operation completed", working:"Working…",
-      back:"Back", sort:"Sort", noResults:"No matching results", unknown:"Unknown"}
+      back:"Back", sort:"Sort", chooseProject:"Choose project folder",
+      noResults:"No matching results", unknown:"Unknown"}
   };
   const t = key => (labels[document.documentElement.lang === "en" ? "en" : "ar"][key] || key);
   const el = (tag, cls, text) => {
@@ -58,8 +60,22 @@
     root.dir = "auto";
     const header = el("div", "lfm-header");
     const heading = el("h2", "lfm-title", t("title"));
+    const headerActions = el("div", "lfm-header-actions");
+    const chooseProject = el("button", "lfm-choose-project", "📂 " + t("chooseProject"));
+    chooseProject.type = "button";
+    chooseProject.addEventListener("click", () => {
+      const legacyButton = document.getElementById("choose-project-folder");
+      if (!legacyButton) {
+        status(document.documentElement.lang === "en"
+          ? "Project folder picker is unavailable in this build."
+          : "زر اختيار مجلد المشروع غير متاح في هذا الإصدار.");
+        return;
+      }
+      legacyButton.click();
+    });
     const refresh = iconButton("↻", t("refresh"), () => load());
-    header.append(heading, refresh);
+    headerActions.append(chooseProject, refresh);
+    header.append(heading, headerActions);
 
     const tools = el("div", "lfm-toolbar");
     const search = el("input", "lfm-search");
@@ -96,12 +112,28 @@
     section.append(root);
     updateLanguage();
     load();
+    if (typeof window.onLokaFolderPicked === "function" &&
+        !window.onLokaFolderPicked.__lfmWrapped) {
+      const originalPickerCallback = window.onLokaFolderPicked;
+      const wrappedPickerCallback = async result => {
+        await originalPickerCallback(result);
+        if (result && result.success === true) {
+          current = ".";
+          selected.clear();
+          await load(".");
+        }
+      };
+      wrappedPickerCallback.__lfmWrapped = true;
+      window.onLokaFolderPicked = wrappedPickerCallback;
+    }
     document.getElementById("language-toggle")?.addEventListener("click", () => setTimeout(updateLanguage, 0));
   }
 
   function updateLanguage() {
     if (!root) return;
     root.querySelector(".lfm-title").textContent = t("title");
+    const chooseButton = root.querySelector(".lfm-choose-project");
+    if (chooseButton) chooseButton.textContent = "📂 " + t("chooseProject");
     root.querySelector(".lfm-search").placeholder = t("search");
     root.querySelector(".lfm-status").textContent = "";
     render();
