@@ -242,6 +242,7 @@ class FileTransferManager(private val resolver: ContentResolver) {
     ) {
         val sourceNode = item.tree ?: return
         val created = mutableListOf<Entry>()
+        var sourceRemovalStarted = false
         try {
             job.currentName = sourceNode.entry.name
             val wantedName = uniqueName(destinationNames, sourceNode.entry.name, sourceNode.entry.isDirectory)
@@ -253,6 +254,11 @@ class FileTransferManager(private val resolver: ContentResolver) {
 
             job.phase = "verifying"
             verifyTree(job, tree, copied)
+
+            if (job.operation == "move") {
+                job.phase = "preflight"
+                preflightSourceTree(job, tree, sourceNode, copied)
+            }
 
             val newPath = listOf(destinationPath, copied.dest.name)
                 .filter { it.isNotEmpty() }
@@ -268,8 +274,9 @@ class FileTransferManager(private val resolver: ContentResolver) {
             // Last chance to cancel: after this point the verified copy exists and removal starts.
             checkCancelled(job)
             job.phase = "removing"
+            sourceRemovalStarted = true
             val leftovers = mutableListOf<String>()
-            val removed = removeSource(tree, sourceNode, leftovers)
+            val removed = removeSource(job, tree, sourceNode, copied, leftovers)
             val result = itemResult(
                 item.sourcePath,
                 "done",
@@ -279,21 +286,42 @@ class FileTransferManager(private val resolver: ContentResolver) {
             job.results.add(result)
             if (removed) onPathMoved(item.sourcePath, newPath)
         } catch (cancel: CancellationException) {
-            val kept = rollback(tree, created)
-            job.results.add(
-                itemResult(item.sourcePath, "cancelled", "Cancelled. The source was not changed.")
-                    .put("kept_partial", JSONArray(kept))
-            )
+            if (sourceRemovalStarted) {
+                job.results.add(
+                    itemResult(
+                        item.sourcePath,
+                        "failed",
+                        "Cancellation occurred during source removal. The verified destination was retained; inspect both locations because the source may be partially removed."
+                    ).put("dest_retained", true)
+                )
+            } else {
+                val kept = rollback(tree, created)
+                job.results.add(
+                    itemResult(item.sourcePath, "cancelled", "Cancelled before source removal. The source was not changed.")
+                        .put("kept_partial", JSONArray(kept))
+                )
+            }
             throw cancel
         } catch (error: Exception) {
-            val kept = rollback(tree, created)
-            job.results.add(
-                itemResult(
-                    item.sourcePath,
-                    "failed",
-                    (error.message ?: error.toString()) + " The source was not changed."
-                ).put("kept_partial", JSONArray(kept))
-            )
+            if (sourceRemovalStarted) {
+                job.results.add(
+                    itemResult(
+                        item.sourcePath,
+                        "failed",
+                        (error.message ?: error.toString()) +
+                            " Source removal had started. The verified destination was retained; inspect both locations because the source may be partially removed."
+                    ).put("dest_retained", true)
+                )
+            } else {
+                val kept = rollback(tree, created)
+                job.results.add(
+                    itemResult(
+                        item.sourcePath,
+                        "failed",
+                        (error.message ?: error.toString()) + " The source was not changed."
+                    ).put("kept_partial", JSONArray(kept))
+                )
+            }
         }
     }
 
@@ -432,45 +460,195 @@ class FileTransferManager(private val resolver: ContentResolver) {
 
     // ------------------------------------------------------------------ remove source (move only)
 
-    /** Deletes a verified source tree bottom-up. Returns true only if the whole tree was removed. */
-    private fun removeSource(tree: Uri, node: SourceNode, leftovers: MutableList<String>): Boolean {
+    /**
+     * Read-only preflight for the complete source tree.
+     * No source document is deleted unless every node still matches the scanned tree
+     * and every source file still has the checksum recorded during copying.
+     */
+    private fun preflightSourceTree(
+        job: Job,
+        tree: Uri,
+        node: SourceNode,
+        copied: CopiedNode
+    ) {
+        checkCancelled(job)
+
+        if (copied.source !== node) {
+            throw IOException("Source/destination mapping changed: ${node.path}")
+        }
+
+        val current = stat(tree, node.entry.uri)
+            ?: throw IOException("Source item disappeared: ${node.path}")
+
+        if (!sameSourceEntry(current, node.entry)) {
+            throw IOException("Source item changed since scanning: ${node.path}")
+        }
+
+        if (node.entry.isDirectory) {
+            val actual = queryChildren(tree, current)
+            val expectedIds = node.children.map { it.entry.documentId }.toSet()
+            val actualIds = actual.map { it.documentId }.toSet()
+
+            if (actual.size != node.children.size || actualIds != expectedIds) {
+                throw IOException("Source folder contents changed: ${node.path}")
+            }
+
+            if (copied.children.size != node.children.size) {
+                throw IOException("Destination mapping is incomplete: ${node.path}")
+            }
+
+            val copiedById = copied.children.associateBy {
+                it.source.entry.documentId
+            }
+
+            for (child in node.children) {
+                val copiedChild = copiedById[child.entry.documentId]
+                    ?: throw IOException("Destination mapping is missing: ${child.path}")
+                preflightSourceTree(job, tree, child, copiedChild)
+            }
+        } else {
+            val expected = copied.sha256
+                ?: throw IOException("Missing copied checksum: ${node.path}")
+            val (bytes, actualHash) = hashSource(job, current)
+
+            if (bytes != copied.bytes ||
+                !MessageDigest.isEqual(expected, actualHash)
+            ) {
+                throw IOException("Source checksum changed: ${node.path}")
+            }
+        }
+    }
+
+    /**
+     * Deletes bottom-up. Every file is checked again immediately before deletion.
+     * The verified destination must be retained if removal fails after it starts.
+     */
+    private fun removeSource(
+        job: Job,
+        tree: Uri,
+        node: SourceNode,
+        copied: CopiedNode,
+        leftovers: MutableList<String>
+    ): Boolean {
+        checkCancelled(job)
+
+        if (copied.source !== node) {
+            leftovers.add(node.path)
+            return false
+        }
+
         if (!node.entry.isDirectory) {
-            if (!sourceUnchanged(tree, node)) {
+            if (!sourceUnchanged(job, tree, node, copied)) {
                 leftovers.add(node.path)
                 return false
             }
-            return if (deleteQuietly(node.entry.uri)) true else {
+            checkCancelled(job)
+            return if (deleteQuietly(node.entry.uri)) {
+                true
+            } else {
                 leftovers.add(node.path)
                 false
             }
         }
 
         var everythingRemoved = true
-        for (child in node.children) {
-            if (!removeSource(tree, child, leftovers)) everythingRemoved = false
+        val copiedById = copied.children.associateBy {
+            it.source.entry.documentId
         }
+
+        for (child in node.children) {
+            checkCancelled(job)
+            val copiedChild = copiedById[child.entry.documentId]
+            if (copiedChild == null ||
+                !removeSource(job, tree, child, copiedChild, leftovers)
+            ) {
+                everythingRemoved = false
+            }
+        }
+
         if (!everythingRemoved) {
             leftovers.add(node.path)
             return false
         }
+
+        val current = stat(tree, node.entry.uri)
+        if (current == null || !sameSourceEntry(current, node.entry)) {
+            leftovers.add(node.path)
+            return false
+        }
+
         val stillThere = try {
-            queryChildren(tree, node.entry).isNotEmpty()
+            queryChildren(tree, current).isNotEmpty()
         } catch (_: Exception) {
             true
         }
-        if (stillThere || !deleteQuietly(node.entry.uri)) {
+
+        if (stillThere) {
+            leftovers.add(node.path)
+            return false
+        }
+
+        checkCancelled(job)
+        if (!deleteQuietly(node.entry.uri)) {
             leftovers.add(node.path)
             return false
         }
         return true
     }
 
-    private fun sourceUnchanged(tree: Uri, node: SourceNode): Boolean {
+    private fun sourceUnchanged(
+        job: Job,
+        tree: Uri,
+        node: SourceNode,
+        copied: CopiedNode
+    ): Boolean {
         val now = stat(tree, node.entry.uri) ?: return false
-        if (now.isDirectory) return false
-        if (now.size != node.entry.size) return false
-        if (node.entry.lastModified > 0L && now.lastModified != node.entry.lastModified) return false
+        if (!sameSourceEntry(now, node.entry) || now.isDirectory) return false
+
+        val expected = copied.sha256 ?: return false
+        val (bytes, actualHash) = hashSource(job, now)
+
+        return bytes == copied.bytes &&
+            MessageDigest.isEqual(expected, actualHash)
+    }
+
+    private fun sameSourceEntry(now: Entry, original: Entry): Boolean {
+        if (now.documentId != original.documentId) return false
+        if (now.name != original.name) return false
+        if (now.mimeType != original.mimeType) return false
+        if (now.isDirectory != original.isDirectory) return false
+
+        // SAF providers may report unknown size or modification time.
+        if (now.size >= 0L && original.size >= 0L &&
+            now.size != original.size
+        ) return false
+
+        if (now.lastModified > 0L && original.lastModified > 0L &&
+            now.lastModified != original.lastModified
+        ) return false
+
         return true
+    }
+
+    private fun hashSource(job: Job, entry: Entry): Pair<Long, ByteArray> {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val buffer = ByteArray(BUFFER_SIZE)
+        var total = 0L
+
+        val stream = resolver.openInputStream(entry.uri)
+            ?: throw IOException("Could not read source file: ${entry.name}")
+
+        stream.use { input ->
+            while (true) {
+                checkCancelled(job)
+                val read = input.read(buffer)
+                if (read < 0) break
+                digest.update(buffer, 0, read)
+                total += read
+            }
+        }
+
+        return Pair(total, digest.digest())
     }
 
     // ------------------------------------------------------------------ rollback
