@@ -1,0 +1,62 @@
+LOKA Fusion — MainActivity Linux bridge integration
+===================================================
+
+Base source verified on branch feature/file-manager-test-app:
+android/app/src/main/java/com/lokafusion/android/MainActivity.kt
+Current source SHA at preparation: ad1d4bc69b1f9e3633ac165b8356d2685be0f510
+
+1) Add this field inside MainActivity (near webView):
+    private lateinit var linuxRuntimeManager: LinuxRuntimeManager
+
+2) Initialize it inside onCreate(), before webView.addJavascriptInterface(...):
+    linuxRuntimeManager = LinuxRuntimeManager(applicationContext)
+
+3) Add these methods INSIDE the existing private inner class PythonBridge.
+   Do not remove or rename any existing bridge methods.
+
+    @JavascriptInterface
+    fun getLinuxRuntimeStatus(): String {
+        return try {
+            linuxRuntimeManager.status().toString()
+        } catch (error: Exception) {
+            resultError(error)
+        }
+    }
+
+    @JavascriptInterface
+    fun runLinuxCommand(command: String, timeoutSeconds: String): String {
+        return try {
+            linuxRuntimeManager.startCommand(command, timeoutSeconds.toIntOrNull() ?: 30).toString()
+        } catch (error: Exception) {
+            resultError(error)
+        }
+    }
+
+    @JavascriptInterface
+    fun getLinuxCommandStatus(jobId: String): String {
+        return try {
+            linuxRuntimeManager.commandStatus(jobId).toString()
+        } catch (error: Exception) {
+            resultError(error)
+        }
+    }
+
+    @JavascriptInterface
+    fun stopLinuxCommand(): String {
+        return try {
+            linuxRuntimeManager.stopCommand(null).toString()
+        } catch (error: Exception) {
+            resultError(error)
+        }
+    }
+
+4) The API client now checks these exact method names before using the native
+   terminal. If the bridge is not present, it displays a clear message instead
+   of making the Android app call the unstarted FastAPI endpoint.
+
+IMPORTANT:
+- This is an integration reference, not a replacement MainActivity.kt.
+- Do not upload this TXT over MainActivity.kt.
+- No PRoot native payload or Debian rootfs is included in this phase.
+- The runtime manager deliberately reports missing prerequisites until those
+  payloads are packaged and installed in later phases.

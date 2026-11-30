@@ -1,0 +1,24 @@
+LOKA Fusion — Android native payload packaging requirements
+===========================================================
+
+File to modify later:
+android/app/build.gradle
+
+Required Android packaging setting inside the android { } block:
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
+Expected ARM64 native payload paths (not included in this phase):
+
+    android/app/src/main/jniLibs/arm64-v8a/libproot.so
+    android/app/src/main/jniLibs/arm64-v8a/libproot_loader.so
+    android/app/src/main/jniLibs/arm64-v8a/libtalloc.so
+    android/app/src/main/jniLibs/arm64-v8a/libandroid-shmem.so
+
+Do not create empty placeholder .so files. The exact verified Termux ARM64
+packages, loader extraction, ELF dependencies, licensing and SHA-256 checks
+must be completed before adding native payloads to the APK.

@@ -1,26 +1,27 @@
-# حزمة LOKA Fusion — بيئة Linux محلية (مرحلة المصدر)
+# LOKA Fusion — Linux Runtime Phase 1
 
-هذه الحزمة **حزمة مصدر وتجهيز أولية** وليست دمجًا نهائيًا داخل التطبيق. الهدف هو Debian ARM64 داخل Android باستخدام PRoot، من دون خادم بعيد.
+## ما الذي تحتويه الحزمة؟
+- `LinuxRuntimeManager.kt`: مدير محلي أولي لإدارة حالة بيئة Linux وتشغيل الأوامر بشكل غير متزامن، مع تجميع stdout/stderr، مهلة تنفيذ، إيقاف العملية، وحفظ مجلد العمل.
+- `api.js`: نسخة مبنية على API client الحالي في الفرع، مع إضافة مسار الجسر الأصلي للطرفية. عند وجود جسر Android للملفات وعدم وجود جسر Linux، لن يرسل أوامر الطرفية إلى FastAPI غير المشغّل.
+- `MainActivity_LinuxBridge_Integration.txt`: أسماء الدوال ومكان ربطها في MainActivity.
+- `docs/ANDROID_NATIVE_PAYLOAD_REQUIREMENTS.txt`: متطلبات حزم PRoot الأصلية لاحقًا.
 
-## ما بداخل الحزمة
-- `linux-runtime/prepare-termux.sh`: يجهّز ملفات PRoot وDebian داخل مجلد `linux-runtime/payload/` في نسخة المشروع.
-- `linux-runtime/README_INTEGRATION.md`: يوضح مسار الدمج المطلوب في Android.
+## مهم جدًا — حدود هذه المرحلة
+هذه ليست بيئة Debian مكتملة بعد، ولا تحتوي PRoot أو Loader أو Debian rootfs.
+مدير التشغيل سيعرض حالة `missing_proot_payload` أو `missing_debian_rootfs` حتى نضيف الملفات الأصلية الموثوقة ونكمل الربط.
+لا تدّعِ أن الطرفية تعمل قبل دمج جسر MainActivity وملفات PRoot وDebian ثم نجاح البناء والاختبار على الهاتف.
 
-## التشغيل من Termux
-1. ضع مجلد `linux-runtime` في جذر نسخة المستودع على الفرع `feature/file-manager-test-app`.
-2. من داخل مجلد المشروع شغّل:
-   `bash linux-runtime/prepare-termux.sh`
-3. انتظر تنزيل الملفات والتحقق من PRoot وفك أرشيف Debian.
-4. راجع الملفات الناتجة قبل إضافتها إلى GitHub.
+## الملفات المستهدفة
+1. `android/app/src/main/java/com/lokafusion/android/LinuxRuntimeManager.kt` — ملف جديد.
+2. `android/app/src/main/assets/interface/js/api.js` — ملف معدل.
+3. `MainActivity_LinuxBridge_Integration.txt` — مرجع فقط، لا يُرفع فوق ملف Kotlin.
 
-**مهم:** هذا الإجراء يجهز حمولة النظام فقط. لا يربطها تلقائيًا بواجهة التطبيق أو `MainActivity.kt`، ولا ينتج APK. يجب تنفيذ ربط Android Native Bridge ومحرك الطرفية ثم بناء APK واختباره قبل اعتبار الميزة جاهزة.
+## أساس التوافق
+- التطبيق الحالي ARM64 فقط (`abiFilters 'arm64-v8a'`).
+- تخزين النظام المستهدف: `context.filesDir/linux/`.
+- لا يتم تعديل `main` أو المشروع الأصلي أو النسخ الاحتياطية.
+- العمل حصريًا على `feature/file-manager-test-app`.
 
-## المتطلبات
-- Termux مع `curl`, `unzip`, `tar`, `sha256sum`, `sha512sum`.
-- مساحة تخزين كافية؛ نظام Debian يحتاج مساحة كبيرة بعد فك الضغط.
-- جهاز Android بمعمارية ARM64 (`arm64-v8a`).
-
-## ملاحظات
-- PRoot يحاكي شجرة ملفات Linux في مساحة المستخدم، ولا يوفّر نواة Linux مستقلة أو وحدات kernel.
-- تنزيل Debian وPRoot يحتاج الإنترنت عند التجهيز الأول.
-- راجع تراخيص PRoot وDebian ومصادرهما قبل توزيع APK.
+## خطوات المراجعة قبل الاعتماد
+قارن المسارات والحالات والأحجام وSHA-256. لا توجد عمليات حذف في هذه الحزمة.
+لا تعتمد قبل مراجعة قائمة الملفات.
